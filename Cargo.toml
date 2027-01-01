@@ -1,0 +1,22 @@
+[package]
+name = "hogg-legal"
+version = "1.0.0"
+edition = "2021"
+description = "Hogg Legal - proprietary law firm practice management for a whole legal team, with per-case access control. Rust, macOS and Windows."
+license-file = "LICENSE"
+publish = false
+
+[lib]
+name = "hogg_legal"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hogg-legal"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

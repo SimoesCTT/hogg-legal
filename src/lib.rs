@@ -1,0 +1,8 @@
+//! Hogg Legal — proprietary law firm practice management.
+//! Copyright (c) 2027 Mathew Hogg. All rights reserved.
+pub mod ai;
+pub mod email;
+pub mod gui;
+pub mod json;
+pub mod model;
+pub mod sha256;
