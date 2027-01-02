@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Beta enquiries by email
+    url: mailto:amexsimoes@gmail.com
+    about: Request Hogg Legal beta access by email instead of a GitHub issue.
+  - name: Hogg Legal website and beta path
+    url: https://simoesctt.github.io/hogg-legal/beta.html
+    about: How beta testing works, the checklist, and the confidentiality rules.

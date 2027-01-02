@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hogg Legal">
+  <!-- Copyright (c) 2027 Mathew Hogg. All rights reserved. -->
+  <rect width="512" height="512" fill="#0d1829"/>
+  <rect x="23" y="23" width="466" height="466" fill="none" stroke="#c9a227" stroke-width="3"/>
+  <g>
+    <polygon points="148,150 364,150 256,96" fill="#c9a227"/>
+    <circle cx="256" cy="130" r="10" fill="#0d1829"/>
+    <rect x="148" y="157" width="216" height="15" fill="#f4f1ea"/>
+    <rect x="163" y="186" width="36" height="15" fill="#c9a227"/>
+    <rect x="313" y="186" width="36" height="15" fill="#c9a227"/>
+    <rect x="169" y="201" width="24" height="105" fill="#f4f1ea"/>
+    <rect x="319" y="201" width="24" height="105" fill="#f4f1ea"/>
+    <rect x="163" y="306" width="36" height="15" fill="#c9a227"/>
+    <rect x="313" y="306" width="36" height="15" fill="#c9a227"/>
+    <rect x="250" y="190" width="12" height="131" fill="#c9a227"/>
+    <circle cx="256" cy="182" r="14" fill="#c9a227"/>
+    <line x1="200" y1="214" x2="312" y2="214" stroke="#c9a227" stroke-width="5"/>
+    <line x1="200" y1="214" x2="174" y2="262" stroke="#e2c46a" stroke-width="3"/>
+    <line x1="200" y1="214" x2="226" y2="262" stroke="#e2c46a" stroke-width="3"/>
+    <path d="M168,262 A32,32 0 0,0 232,262 Z" fill="#c9a227"/>
+    <line x1="312" y1="214" x2="286" y2="262" stroke="#e2c46a" stroke-width="3"/>
+    <line x1="312" y1="214" x2="338" y2="262" stroke="#e2c46a" stroke-width="3"/>
+    <path d="M280,262 A32,32 0 0,0 344,262 Z" fill="#c9a227"/>
+    <rect x="148" y="332" width="216" height="15" fill="#f4f1ea"/>
+    <rect x="135" y="356" width="242" height="13" fill="#c9a227"/>
+  </g>
+  <text x="256" y="432" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+        font-size="52" font-weight="bold" letter-spacing="7" fill="#f4f1ea">HOGG LEGAL</text>
+  <line x1="153" y1="452" x2="236" y2="452" stroke="#c9a227" stroke-width="2"/>
+  <line x1="276" y1="452" x2="359" y2="452" stroke="#c9a227" stroke-width="2"/>
+  <polygon points="256,444 264,452 256,460 248,452" fill="#c9a227"/>
+  <text x="256" y="482" text-anchor="middle" font-family="Helvetica, Arial, sans-serif"
+        font-size="16" letter-spacing="6" fill="#b0bac8">LAW-FIRM PRACTICE SOFTWARE</text>
+</svg>

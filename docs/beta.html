@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hogg Legal Beta Testing</title>
+<meta name="description" content="How to beta test Hogg Legal: request access, install on macOS or Windows, test with dummy matters only, work the checklist, report feedback.">
+<link rel="icon" href="assets/hogg-legal-logo-256.png">
+<style>
+:root{--navy:#0d1829;--gold:#c9a227;--goldlt:#e2c46a;--cream:#f4f1ea;--muted:#b0bac8;--ink:#1c2733;--paper:#f7f5ef}
+*{box-sizing:border-box}body{margin:0;font-family:Helvetica,Arial,sans-serif;color:var(--ink);background:var(--paper);line-height:1.6}
+h1,h2,h3{font-family:Georgia,'Times New Roman',serif;line-height:1.2}
+a{color:#8a6d14}
+header{background:var(--navy);color:var(--cream);padding:14px 24px;display:flex;align-items:center;gap:16px}
+header img{width:52px;height:52px}
+header .name{font-family:Georgia,serif;font-size:24px;letter-spacing:4px;font-weight:bold}
+header a{color:var(--cream);text-decoration:none;margin-left:auto}
+main{max-width:860px;margin:0 auto;padding:24px}
+h1{color:var(--navy);font-size:38px}
+h2{color:var(--navy);border-bottom:3px solid var(--gold);padding-bottom:8px;margin-top:40px}
+.warn{background:#fff8e1;border:1px solid var(--gold);border-left:6px solid var(--gold);padding:16px 20px;border-radius:4px;margin:20px 0}
+.btn{display:inline-block;background:var(--gold);color:var(--navy);font-weight:bold;text-decoration:none;padding:12px 24px;border-radius:4px;margin:8px 6px 0 0}
+.btn.ghost{background:transparent;color:var(--navy);border:1px solid var(--gold)}
+ul.check{list-style:none;padding-left:0}
+ul.check li{padding:6px 0 6px 32px;position:relative}
+ul.check li:before{content:"☐";position:absolute;left:2px;color:var(--gold);font-size:19px}
+ol li{margin-bottom:12px}
+code{background:#ece7d9;padding:1px 6px;border-radius:3px}
+footer{background:var(--navy);color:var(--muted);padding:30px 24px;text-align:center;margin-top:56px;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <img src="assets/hogg-legal-logo-256.png" alt="Hogg Legal logo">
+  <span class="name">HOGG LEGAL</span>
+  <a href="index.html">← Back to Hogg Legal</a>
+</header>
+<main>
+<h1>Beta testing Hogg Legal</h1>
+<p>Hogg Legal is proprietary law-firm practice software for macOS and
+Windows, in active daily development (version 1.0.1). Beta testing is
+open to law firms and legal teams. Access is granted case by case under
+written permission — there is no public download promise, and beta builds
+are for evaluation on dummy data only.</p>
+
+<div class="warn"><strong>Never test with real client data.</strong>
+No real matters, no real mailboxes, no real trust records, no client
+names in feedback. Invent a dummy firm and dummy matters. If it would
+breach confidentiality to send it, do not send it.</div>
+
+<h2>The beta path</h2>
+<ol>
+  <li><strong>Request access.</strong> Open a
+    <a href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-request.yml">beta request</a>
+    or email <a href="mailto:amexsimoes@gmail.com?subject=Hogg%20Legal%20beta%20request">amexsimoes@gmail.com</a>
+    with your firm name, team size, platform (macOS or Windows), practice
+    areas, and what you most want to test.</li>
+  <li><strong>Receive a beta build</strong> for your platform, with
+    install notes. Builds are not yet signed or notarised; expect a
+    Gatekeeper or SmartScreen warning on first launch.</li>
+  <li><strong>Install and seed dummy data.</strong>
+    <code>hogg-legal demo</code> seeds a demonstration firm, or start
+    clean with <code>hogg-legal init-admin</code> and invent matters.
+    <code>hogg-legal serve --open</code> starts the GUI.</li>
+  <li><strong>Work the checklist</strong> below. The access rules matter
+    most: try to see a matter you should not see.</li>
+  <li><strong>Report back</strong> — feedback and bugs through GitHub
+    Issues, dummy names only.</li>
+</ol>
+<a class="btn" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-request.yml">Request beta access</a>
+<a class="btn ghost" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-feedback.yml">Give beta feedback</a>
+<a class="btn ghost" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=bug.yml">Report a bug</a>
+
+<h2>Test checklist</h2>
+<h3>Logins, grants and ethical walls</h3>
+<ul class="check">
+  <li>Create partner, lawyer, paralegal, admin/accounts and client-portal logins.</li>
+  <li>Grant view, edit and manage on different matters; confirm each login sees exactly its grants.</li>
+  <li>Confirm a login with no grant cannot find the matter in search, reports, exports, notifications or email.</li>
+  <li>Place an ethical wall over an existing grant; confirm the wall wins everywhere.</li>
+  <li>Confirm firm Admin cannot open case content without a grant.</li>
+  <li>Confirm billing data (time, disbursements, trust) needs the billing flag, in views and exports.</li>
+</ul>
+<h3>Email centrepiece</h3>
+<ul class="check">
+  <li>File dummy mail to matters; check filing suggestions.</li>
+  <li>Check threading and full-text search across mailboxes.</li>
+  <li>Save attachments into versioned matter documents.</li>
+  <li>Send, reply and forward from the matter with templates and signatures; try drafts and scheduled send.</li>
+  <li>Flag privileged and confidential mail; place a legal hold; run an e-discovery export and verify exclusions.</li>
+  <li>Check deadline/hearing extraction asks a human to confirm.</li>
+</ul>
+<h3>Matters, documents, calendar, billing</h3>
+<ul class="check">
+  <li>Run a conflict check; confirm names-only results.</li>
+  <li>Upload and version documents; tag and flag privileged documents; share one to the client portal.</li>
+  <li>Add hearings, deadlines and limitation dates; check reminders and tasks.</li>
+  <li>Record time and disbursements; raise an invoice with tax; record a payment.</li>
+  <li>Record dummy trust ledger entries; check balance checks and audit entries. (Records only — no money moves.)</li>
+  <li>Read WIP, aged-debtor, deadline, workload and profitability reports as different logins.</li>
+</ul>
+<h3>AI assistant</h3>
+<ul class="check">
+  <li>Ask the assistant about a matter your login is granted; check the answer and the audit log.</li>
+  <li>Ask about a walled-off matter; confirm refusal with nothing leaked.</li>
+  <li>Ask it to send, file or bill; confirm a human approval step stops it.</li>
+  <li>Confirm privileged material stays out unless explicitly included, and the firm can disable the assistant.</li>
+</ul>
+<h3>Portal, backup, audit</h3>
+<ul class="check">
+  <li>As a portal login, confirm only shared documents, shared notes/messages and billing are visible and exportable.</li>
+  <li>Back up the firm file, restore it, and run <code>hogg-legal check</code> to verify the audit chain.</li>
+</ul>
+
+<h2>Feedback rules</h2>
+<ul>
+  <li>Dummy names and dummy facts only. No client data, ever.</li>
+  <li>Say what you did, what you expected, and what happened.</li>
+  <li>Tell us what a real practice would demand that is missing — that is
+    the most valuable feedback of all.</li>
+  <li>Beta feedback is used solely to improve Hogg Legal.</li>
+</ul>
+
+<h2>Known beta limits</h2>
+<ul>
+  <li>Unsigned builds; first-launch warnings expected.</li>
+  <li>Live Microsoft 365 / Google Workspace mailbox commissioning needs a
+    firm mail relay and a real mailbox — not part of dummy-data beta.</li>
+  <li>Documents stored as text in the firm file; browser-served GUI, no
+    native shell yet.</li>
+  <li>Nowhere near finished; improving daily.</li>
+</ul>
+</main>
+<footer>Copyright © 2027 Mathew Hogg. All rights reserved. Proprietary software.
+Beta enquiries: <a href="mailto:amexsimoes@gmail.com" style="color:var(--goldlt)">amexsimoes@gmail.com</a></footer>
+</body>
+</html>

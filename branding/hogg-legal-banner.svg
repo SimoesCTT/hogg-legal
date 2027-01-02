@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="Hogg Legal — law-firm practice software">
+  <!-- Copyright (c) 2027 Mathew Hogg. All rights reserved. -->
+  <rect width="1280" height="640" fill="#0d1829"/>
+  <rect x="794" width="486" height="640" fill="#14243b"/>
+  <line x1="794" y1="0" x2="794" y2="640" stroke="#c9a227" stroke-width="3"/>
+  <text x="90" y="168" font-family="Georgia, 'Times New Roman', serif" font-size="88"
+        font-weight="bold" letter-spacing="9" fill="#f4f1ea">HOGG LEGAL</text>
+  <line x1="90" y1="214" x2="704" y2="214" stroke="#c9a227" stroke-width="3"/>
+  <text x="90" y="292" font-family="Helvetica, Arial, sans-serif" font-size="37"
+        font-weight="bold" fill="#e2c46a">Email at the centre of the practice.</text>
+  <text x="90" y="352" font-family="Helvetica, Arial, sans-serif" font-size="33" fill="#f4f1ea">Per-case access grants and ethical walls,</text>
+  <text x="90" y="406" font-family="Helvetica, Arial, sans-serif" font-size="33" fill="#f4f1ea">deny by default. Whole-team logins.</text>
+  <text x="90" y="460" font-family="Helvetica, Arial, sans-serif" font-size="33" fill="#f4f1ea">AI assistant, approval-gated, audit-logged.</text>
+  <text x="90" y="520" font-family="Helvetica, Arial, sans-serif" font-size="30" fill="#b0bac8">macOS and Windows · One Rust binary · No cloud</text>
+  <g transform="translate(1037,294) scale(1.55)">
+    <polygon points="-108,-144 108,-144 0,-198" fill="#c9a227"/>
+    <circle cx="0" cy="-164" r="10" fill="#14243b"/>
+    <rect x="-108" y="-137" width="216" height="15" fill="#f4f1ea"/>
+    <rect x="-93" y="-108" width="36" height="15" fill="#c9a227"/>
+    <rect x="57" y="-108" width="36" height="15" fill="#c9a227"/>
+    <rect x="-87" y="-93" width="24" height="105" fill="#f4f1ea"/>
+    <rect x="63" y="-93" width="24" height="105" fill="#f4f1ea"/>
+    <rect x="-93" y="12" width="36" height="15" fill="#c9a227"/>
+    <rect x="57" y="12" width="36" height="15" fill="#c9a227"/>
+    <rect x="-6" y="-104" width="12" height="131" fill="#c9a227"/>
+    <circle cx="0" cy="-112" r="14" fill="#c9a227"/>
+    <line x1="-56" y1="-80" x2="56" y2="-80" stroke="#c9a227" stroke-width="5"/>
+    <line x1="-56" y1="-80" x2="-82" y2="-32" stroke="#e2c46a" stroke-width="3"/>
+    <line x1="-56" y1="-80" x2="-30" y2="-32" stroke="#e2c46a" stroke-width="3"/>
+    <path d="M-88,-32 A32,32 0 0,0 -24,-32 Z" fill="#c9a227"/>
+    <line x1="56" y1="-80" x2="30" y2="-32" stroke="#e2c46a" stroke-width="3"/>
+    <line x1="56" y1="-80" x2="82" y2="-32" stroke="#e2c46a" stroke-width="3"/>
+    <path d="M24,-32 A32,32 0 0,0 88,-32 Z" fill="#c9a227"/>
+    <rect x="-108" y="38" width="216" height="15" fill="#f4f1ea"/>
+    <rect x="-121" y="62" width="242" height="13" fill="#c9a227"/>
+  </g>
+</svg>

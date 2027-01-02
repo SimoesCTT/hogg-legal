@@ -1,0 +1,53 @@
+name: Beta feedback
+description: Tell us what worked, what did not, and what a real practice demands
+title: "[Beta feedback] "
+labels: ["beta-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dummy names and dummy facts only. Never include client data,
+        client names, matter details or mailbox contents in feedback.
+  - type: input
+    id: version
+    attributes:
+      label: Hogg Legal version and platform
+      placeholder: "e.g. 1.0.1 on macOS Apple Silicon"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area tested
+      options:
+        - Logins, grants and ethical walls
+        - Email filing, threading and search
+        - Privilege, legal hold and e-discovery
+        - Matters, documents and client portal
+        - Calendar, deadlines and tasks
+        - Billing, time and trust records
+        - AI assistant and approvals
+        - Backup, restore and audit
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked well?
+  - type: textarea
+    id: friction
+    attributes:
+      label: What was confusing, slow or missing?
+  - type: textarea
+    id: demand
+    attributes:
+      label: What would a real practice demand here?
+      placeholder: "The most valuable feedback of all."
+  - type: checkboxes
+    id: confidentiality
+    attributes:
+      label: Confidentiality
+      options:
+        - label: This feedback contains dummy data only — no client information.
+          required: true

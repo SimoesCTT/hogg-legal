@@ -1,8 +1,15 @@
+![Hogg Legal](branding/hogg-legal-banner.png)
+
 # Hogg Legal
 
 Full proprietary law-firm practice management software in Rust, for Apple
 macOS and Windows. Email management is the centrepiece; an AI assistant
 interface (MCP + local API) is built in under the same access rules.
+
+**Website:** https://simoesctt.github.io/hogg-legal/
+**Beta testing** for law firms and legal teams:
+https://simoesctt.github.io/hogg-legal/beta.html — access is granted case
+by case, dummy matters only, never real client data.
 
 **Copyright (c) 2027 Mathew Hogg. All rights reserved.** Proprietary
 software; see `LICENSE`. The source repository is public for inspection

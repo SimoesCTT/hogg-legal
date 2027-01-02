@@ -1,0 +1,58 @@
+name: Beta access request
+description: Request Hogg Legal beta access for your law firm or legal team
+title: "[Beta request] "
+labels: ["beta-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hogg Legal is proprietary software. Beta access is granted case by
+        case under written permission; there is no public download promise.
+        Beta builds are for evaluation on dummy data only — never real
+        client data. Do not include any client names or matter details here.
+  - type: input
+    id: firm
+    attributes:
+      label: Firm or team name
+    validations:
+      required: true
+  - type: input
+    id: contact
+    attributes:
+      label: Contact name and email
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows
+        - Both macOS and Windows
+    validations:
+      required: true
+  - type: input
+    id: team-size
+    attributes:
+      label: Team size (partners / lawyers / support)
+      placeholder: "e.g. 2 partners, 5 lawyers, 3 support"
+  - type: textarea
+    id: practice
+    attributes:
+      label: Practice areas and current software (if any)
+  - type: textarea
+    id: focus
+    attributes:
+      label: What do you most want to test?
+      placeholder: "e.g. email filing, ethical walls, billing, AI assistant approvals"
+    validations:
+      required: true
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Beta terms
+      options:
+        - label: I understand beta access is case by case, proprietary, and for dummy-data evaluation only — no real client data.
+          required: true
