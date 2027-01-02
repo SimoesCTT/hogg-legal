@@ -7,165 +7,263 @@
 <meta name="description" content="How to beta test Hogg Legal: request access, install on macOS or Windows, test with dummy matters only, work the checklist, report feedback.">
 <link rel="icon" href="assets/hogg-legal-logo-256.png">
 <style>
-:root{--navy:#0d1829;--navy2:#14243b;--gold:#c9a227;--goldlt:#e2c46a;--cream:#f4f1ea;--muted:#b0bac8;--ink:#1c2733;--paper:#f7f5ef;--line:#e2ddcf}
+:root{--navy:#0b1524;--navy2:#122036;--navy3:#1a2c47;--gold:#c9a227;--goldlt:#e2c46a;--cream:#f4f1ea;--muted:#a9b4c4;--ink:#1c2733;--body:#3d4a59;--paper:#f7f5ef;--line:#e3ddcd;--serif:Georgia,'Iowan Old Style',Palatino,'Palatino Linotype','Times New Roman',serif;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;font-family:Helvetica,Arial,sans-serif;font-size:17px;color:var(--ink);background:var(--paper);line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-h1,h2,h3{font-family:Georgia,'Times New Roman',serif;line-height:1.18;text-wrap:balance;margin:0}
+body{margin:0;font-family:var(--sans);font-size:17px;color:var(--body);background:var(--paper);line-height:1.68;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{font-family:var(--serif);color:var(--navy);line-height:1.16;text-wrap:balance;margin:0;font-weight:normal}
 p{margin:0 0 16px;max-width:68ch}
 p:last-child{margin-bottom:0}
-a{color:#8a6d14;text-underline-offset:2px}
-strong{color:inherit}
-header{background:var(--navy);color:var(--cream);padding:16px 32px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-header img{width:52px;height:52px;display:block}
-header .name{font-family:Georgia,serif;font-size:23px;letter-spacing:.22em;font-weight:bold;line-height:1}
-header nav{margin-left:auto;display:flex;gap:8px 28px;flex-wrap:wrap}
-header nav a{color:var(--cream);text-decoration:none;font-size:15px;padding:6px 0}
-header nav a:hover{color:var(--goldlt)}
-header>a{color:var(--cream);text-decoration:none;margin-left:auto;font-size:15px;padding:6px 0}
-.btn{display:inline-block;background:var(--gold);color:var(--navy);font-weight:bold;text-decoration:none;padding:14px 30px;border-radius:4px;margin:8px 6px 0;line-height:1.3}
-.btn.ghost{background:transparent;color:var(--cream);border:1px solid var(--gold)}
-.warn{background:#fff8e1;border:1px solid var(--gold);border-left:6px solid var(--gold);padding:20px 24px;border-radius:4px;margin:24px 0;line-height:1.6}
-.warn p{margin:0}
-ul.check{list-style:none;padding:0;margin:0 0 8px}
-ul.check li{padding:7px 0 7px 34px;position:relative;line-height:1.6}
-ul.check li:before{content:"☐";position:absolute;left:2px;top:5px;color:var(--gold);font-size:18px;line-height:1.4}
-ol{margin:0 0 24px;padding-left:26px}
-ol li{margin-bottom:16px;padding-left:6px;line-height:1.65}
-ol li:last-child{margin-bottom:0}
-ul{margin:0 0 24px;padding-left:24px}
-ul li{margin-bottom:10px;line-height:1.65}
-ul li:last-child{margin-bottom:0}
-code{background:#ece7d9;padding:1px 6px;border-radius:3px;font-size:.92em}
-footer{background:var(--navy);color:var(--muted);padding:48px 32px;text-align:center;margin-top:80px;font-size:14px;line-height:1.7}
-footer p{margin:0 auto;max-width:72ch}
-footer .name{font-family:Georgia,serif;letter-spacing:.22em;color:var(--cream);font-size:18px;margin-bottom:14px;line-height:1.3}
-@media(max-width:640px){
+a{color:#8a6d14;text-underline-offset:3px}
+strong{color:var(--ink)}
+.eyebrow{font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);font-weight:bold;margin:0 0 18px}
+header{position:sticky;top:0;z-index:10;background:rgba(11,21,36,.97);color:var(--cream);padding:14px 40px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid rgba(201,162,39,.45)}
+header img{width:50px;height:50px;display:block}
+header .name{font-family:var(--serif);font-size:22px;letter-spacing:.24em;line-height:1;color:var(--cream)}
+header .tag{display:block;font-family:var(--sans);font-size:10px;letter-spacing:.3em;color:var(--goldlt);margin-top:5px;text-transform:uppercase}
+header nav{margin-left:auto;display:flex;gap:6px 30px;flex-wrap:wrap}
+header nav a,header>a{color:var(--cream);text-decoration:none;font-size:13px;letter-spacing:.14em;text-transform:uppercase;padding:8px 0;border-bottom:2px solid transparent}
+header nav a:hover,header>a:hover{color:var(--goldlt);border-bottom-color:var(--gold)}
+header>a{margin-left:auto}
+.btn{display:inline-block;background:linear-gradient(180deg,var(--goldlt),var(--gold));color:var(--navy);font-weight:bold;font-size:15px;letter-spacing:.04em;text-decoration:none;padding:15px 34px;border-radius:3px;margin:8px 8px 0;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent;color:var(--cream);border:1px solid rgba(201,162,39,.8);box-shadow:none}
+.btn.ghost.dark{color:var(--navy)}
+.hero{background:radial-gradient(900px 480px at 50% -80px,rgba(201,162,39,.22),transparent 65%),linear-gradient(180deg,var(--navy2),var(--navy));color:var(--cream);padding:104px 32px 0;text-align:center}
+.hero img.mark{width:104px;height:104px;margin:0 auto 30px;display:block}
+.hero h1{color:var(--cream);font-size:62px;letter-spacing:.005em;max-width:17ch;margin:0 auto}
+.hero h1 em{color:var(--goldlt);font-style:italic}
+.rule{display:flex;align-items:center;justify-content:center;gap:14px;margin:38px auto}
+.rule:before,.rule:after{content:"";width:110px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+.rule:after{background:linear-gradient(90deg,var(--gold),transparent)}
+.rule span{width:9px;height:9px;background:var(--gold);transform:rotate(45deg)}
+.hero p.lede{max-width:74ch;margin:0 auto 20px;font-size:19.5px;line-height:1.66;color:#e9e5d9}
+.hero p.sub{color:var(--muted);font-size:16px;margin:0 auto 36px;max-width:68ch}
+.strip{max-width:1080px;margin:72px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));border-top:1px solid rgba(201,162,39,.4)}
+.strip div{padding:26px 22px 30px;border-left:1px solid rgba(244,241,234,.12)}
+.strip div:first-child{border-left:none}
+.strip b{display:block;font-family:var(--serif);font-weight:normal;font-size:20px;color:var(--cream);margin-bottom:6px}
+.strip span{font-size:13.5px;color:var(--muted);line-height:1.55;display:block}
+main{max-width:1120px;margin:0 auto;padding:0 32px}
+section{padding:84px 0 12px}
+.sec-head{max-width:760px;margin-bottom:44px}
+h2{font-size:38px;margin-bottom:20px}
+h2:after{content:"";display:block;width:72px;height:3px;background:var(--gold);margin-top:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:26px}
+.card{background:#fff;border:1px solid var(--line);border-radius:4px;padding:34px 32px;box-shadow:0 2px 10px rgba(13,24,41,.05);position:relative}
+.card:before{content:"";position:absolute;top:0;left:32px;width:44px;height:3px;background:var(--gold)}
+.card .num{font-family:var(--serif);font-style:italic;color:var(--gold);font-size:15px;letter-spacing:.18em;display:block;margin-bottom:14px}
+.card h3{font-size:23px;margin-bottom:14px}
+.card p{font-size:16px;margin:0}
+.panel{background:linear-gradient(160deg,var(--navy2),var(--navy));color:#dfe4ec;border-radius:6px;padding:56px;box-shadow:0 18px 44px rgba(11,21,36,.22)}
+.panel h2{color:var(--cream)}
+.panel p{max-width:74ch}
+.panel strong{color:var(--cream)}
+.panel a{color:var(--goldlt)}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:26px}
+.split .panel{padding:48px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:16px;box-shadow:0 2px 10px rgba(13,24,41,.05)}
+td,th{border:1px solid var(--line);padding:18px 22px;text-align:left;line-height:1.55}
+th{background:var(--navy);color:var(--cream);font-family:var(--serif);font-weight:normal;font-size:18px;letter-spacing:.04em}
+td:first-child{color:var(--ink);font-weight:bold}
+ol.steps{list-style:none;counter-reset:step;margin:36px 0 8px;padding:0}
+ol.steps li{counter-increment:step;position:relative;padding:4px 0 26px 64px;line-height:1.66;max-width:78ch}
+ol.steps li:before{content:counter(step);position:absolute;left:0;top:0;width:42px;height:42px;border:1px solid var(--gold);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:19px;color:var(--goldlt)}
+.panel ol.steps li:before{color:var(--goldlt)}
+ol.steps li strong{display:block;font-family:var(--serif);font-weight:normal;font-size:20px;margin-bottom:6px}
+.warn{background:#fff8e1;border:1px solid var(--gold);border-left:6px solid var(--gold);padding:22px 26px;border-radius:4px;margin:32px 0;line-height:1.62;color:var(--body)}
+.warn strong{color:var(--ink)}
+.panel .warn{background:rgba(244,241,234,.06);color:#e9e5d9}
+.panel .warn strong{color:var(--goldlt)}
+h3.check-head{font-size:24px;margin:48px 0 18px}
+.panel h3.check-head{color:var(--cream)}
+ul.check{list-style:none;padding:0;margin:0}
+ul.check li{padding:9px 0 9px 36px;position:relative;line-height:1.62;border-bottom:1px solid rgba(127,140,160,.18)}
+ul.check li:last-child{border-bottom:none}
+ul.check li:before{content:"☐";position:absolute;left:2px;top:7px;color:var(--gold);font-size:18px}
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain li{padding:10px 0 10px 28px;position:relative;line-height:1.66;border-bottom:1px solid var(--line)}
+ul.plain li:last-child{border-bottom:none}
+ul.plain li:before{content:"";position:absolute;left:2px;top:22px;width:8px;height:8px;background:var(--gold);transform:rotate(45deg)}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:0 56px}
+.terms{text-align:center;max-width:760px;margin:0 auto;padding-bottom:24px}
+.terms h2:after{margin-left:auto;margin-right:auto}
+.terms p{margin-left:auto;margin-right:auto}
+code{background:#ece7d9;padding:2px 7px;border-radius:3px;font-size:.92em;color:var(--ink)}
+.btnrow{margin:36px 0 4px}
+footer{background:var(--navy);color:var(--muted);padding:64px 32px 48px;text-align:center;margin-top:96px;font-size:14px;line-height:1.75;border-top:3px solid var(--gold)}
+footer img{width:64px;height:64px;margin:0 auto 20px;display:block}
+footer .name{font-family:var(--serif);letter-spacing:.26em;color:var(--cream);font-size:19px;margin-bottom:16px}
+footer p{margin:0 auto;max-width:74ch}
+footer a{color:var(--goldlt);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:680px){
  body{font-size:16px}
- header{padding:14px 20px;gap:12px}
+ header{padding:12px 20px;gap:12px;position:static}
  header img{width:44px;height:44px}
- header .name{font-size:19px}
- header nav{margin-left:0;gap:4px 20px}
+ header .name{font-size:18px}
+ header nav{margin-left:0;gap:2px 20px}
+ .hero{padding:64px 20px 0}
+ .hero h1{font-size:40px}
+ .hero p.lede{font-size:17.5px}
+ .strip{margin-top:52px}
+ .strip div{border-left:none;border-top:1px solid rgba(244,241,234,.12);padding:20px 8px 24px}
+ main{padding:0 20px}
+ section{padding:60px 0 8px}
+ h2{font-size:30px}
+ .card{padding:28px 24px}
+ .panel,.split .panel{padding:34px 24px}
  .btn{display:block;margin:12px 0 0;text-align:center}
- footer{padding:40px 20px;margin-top:64px}
+ ol.steps li{padding-left:56px}
+ footer{padding:52px 20px 40px;margin-top:72px}
 }
 
-main{max-width:880px;margin:0 auto;padding:56px 32px 0}
-h1{color:var(--navy);font-size:42px;margin-bottom:24px}
-h2{color:var(--navy);font-size:29px;border-bottom:3px solid var(--gold);padding-bottom:12px;margin:56px 0 28px}
-h3{color:var(--navy);font-size:21px;margin:36px 0 14px}
-.btn.ghost{color:var(--navy)}
-.btnrow{margin:32px 0 8px}
-@media(max-width:640px){
- main{padding:40px 20px 0}
- h1{font-size:33px}
- h2{font-size:25px;margin:44px 0 22px}
-}
+.hero{padding-bottom:88px}
+main{max-width:980px}
+section{padding-top:72px}
+.check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:26px}
+.check-grid .card{padding:32px}
+.check-grid h3{font-size:22px;margin-bottom:16px}
 </style>
 </head>
 <body>
 <header>
   <img src="assets/hogg-legal-logo-256.png" alt="Hogg Legal logo">
-  <span class="name">HOGG LEGAL</span>
+  <span class="name">HOGG LEGAL<span class="tag">Practice Software</span></span>
   <a href="index.html">← Back to Hogg Legal</a>
 </header>
+
+<div class="hero">
+  <img class="mark" src="assets/hogg-legal-logo.png" alt="Hogg Legal column-and-scales mark">
+  <p class="eyebrow">Beta Programme</p>
+  <h1>Beta testing <em>Hogg Legal</em></h1>
+  <div class="rule"><span></span></div>
+  <p class="lede">Proprietary law-firm practice software for macOS and
+  Windows, in active daily development (version 1.0.1). Beta testing is
+  open to law firms and legal teams.</p>
+  <p class="sub">Access is granted case by case under written permission —
+  there is no public download promise, and beta builds are for evaluation
+  on dummy data only.</p>
+  <a class="btn" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-request.yml">Request beta access</a>
+</div>
+
 <main>
-<h1>Beta testing Hogg Legal</h1>
-<p>Hogg Legal is proprietary law-firm practice software for macOS and
-Windows, in active daily development (version 1.0.1). Beta testing is
-open to law firms and legal teams. Access is granted case by case under
-written permission — there is no public download promise, and beta builds
-are for evaluation on dummy data only.</p>
+<section>
+  <div class="warn"><strong>Never test with real client data.</strong>
+  No real matters, no real mailboxes, no real trust records, no client
+  names in feedback. Invent a dummy firm and dummy matters. If it would
+  breach confidentiality to send it, do not send it.</div>
 
-<div class="warn"><strong>Never test with real client data.</strong>
-No real matters, no real mailboxes, no real trust records, no client
-names in feedback. Invent a dummy firm and dummy matters. If it would
-breach confidentiality to send it, do not send it.</div>
+  <div class="sec-head">
+    <p class="eyebrow">Step by Step</p>
+    <h2>The beta path</h2>
+  </div>
+  <ol class="steps">
+    <li><strong>Request access.</strong> Open a
+      <a href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-request.yml">beta request</a>
+      or email <a href="mailto:amexsimoes@gmail.com?subject=Hogg%20Legal%20beta%20request">amexsimoes@gmail.com</a>
+      with your firm name, team size, platform (macOS or Windows), practice
+      areas, and what you most want to test.</li>
+    <li><strong>Receive a beta build</strong> for your platform, with
+      install notes. Builds are not yet signed or notarised; expect a
+      Gatekeeper or SmartScreen warning on first launch.</li>
+    <li><strong>Install and seed dummy data.</strong>
+      <code>hogg-legal demo</code> seeds a demonstration firm, or start
+      clean with <code>hogg-legal init-admin</code> and invent matters.
+      <code>hogg-legal serve --open</code> starts the GUI.</li>
+    <li><strong>Work the checklist</strong> below. The access rules matter
+      most: try to see a matter you should not see.</li>
+    <li><strong>Report back</strong> — feedback and bugs through GitHub
+      Issues, dummy names only.</li>
+  </ol>
+  <div class="btnrow">
+    <a class="btn" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-request.yml">Request beta access</a>
+    <a class="btn ghost dark" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-feedback.yml">Give beta feedback</a>
+    <a class="btn ghost dark" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=bug.yml">Report a bug</a>
+  </div>
+</section>
 
-<h2>The beta path</h2>
-<ol>
-  <li><strong>Request access.</strong> Open a
-    <a href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-request.yml">beta request</a>
-    or email <a href="mailto:amexsimoes@gmail.com?subject=Hogg%20Legal%20beta%20request">amexsimoes@gmail.com</a>
-    with your firm name, team size, platform (macOS or Windows), practice
-    areas, and what you most want to test.</li>
-  <li><strong>Receive a beta build</strong> for your platform, with
-    install notes. Builds are not yet signed or notarised; expect a
-    Gatekeeper or SmartScreen warning on first launch.</li>
-  <li><strong>Install and seed dummy data.</strong>
-    <code>hogg-legal demo</code> seeds a demonstration firm, or start
-    clean with <code>hogg-legal init-admin</code> and invent matters.
-    <code>hogg-legal serve --open</code> starts the GUI.</li>
-  <li><strong>Work the checklist</strong> below. The access rules matter
-    most: try to see a matter you should not see.</li>
-  <li><strong>Report back</strong> — feedback and bugs through GitHub
-    Issues, dummy names only.</li>
-</ol>
-<div class="btnrow"><a class="btn" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-request.yml">Request beta access</a>
-<a class="btn ghost" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-feedback.yml">Give beta feedback</a>
-<a class="btn ghost" href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=bug.yml">Report a bug</a></div>
+<section>
+  <div class="sec-head">
+    <p class="eyebrow">Try to Break the Walls</p>
+    <h2>Test checklist</h2>
+  </div>
+  <div class="check-grid">
+    <div class="card"><span class="num">I.</span><h3>Logins, grants and ethical walls</h3>
+      <ul class="check">
+        <li>Create partner, lawyer, paralegal, admin/accounts and client-portal logins.</li>
+        <li>Grant view, edit and manage on different matters; confirm each login sees exactly its grants.</li>
+        <li>Confirm a login with no grant cannot find the matter in search, reports, exports, notifications or email.</li>
+        <li>Place an ethical wall over an existing grant; confirm the wall wins everywhere.</li>
+        <li>Confirm firm Admin cannot open case content without a grant.</li>
+        <li>Confirm billing data (time, disbursements, trust) needs the billing flag, in views and exports.</li>
+      </ul></div>
+    <div class="card"><span class="num">II.</span><h3>Email centrepiece</h3>
+      <ul class="check">
+        <li>File dummy mail to matters; check filing suggestions.</li>
+        <li>Check threading and full-text search across mailboxes.</li>
+        <li>Save attachments into versioned matter documents.</li>
+        <li>Send, reply and forward from the matter with templates and signatures; try drafts and scheduled send.</li>
+        <li>Flag privileged and confidential mail; place a legal hold; run an e-discovery export and verify exclusions.</li>
+        <li>Check deadline/hearing extraction asks a human to confirm.</li>
+      </ul></div>
+    <div class="card"><span class="num">III.</span><h3>Matters, documents, calendar, billing</h3>
+      <ul class="check">
+        <li>Run a conflict check; confirm names-only results.</li>
+        <li>Upload and version documents; tag and flag privileged documents; share one to the client portal.</li>
+        <li>Add hearings, deadlines and limitation dates; check reminders and tasks.</li>
+        <li>Record time and disbursements; raise an invoice with tax; record a payment.</li>
+        <li>Record dummy trust ledger entries; check balance checks and audit entries. (Records only — no money moves.)</li>
+        <li>Read WIP, aged-debtor, deadline, workload and profitability reports as different logins.</li>
+      </ul></div>
+    <div class="card"><span class="num">IV.</span><h3>AI assistant</h3>
+      <ul class="check">
+        <li>Ask the assistant about a matter your login is granted; check the answer and the audit log.</li>
+        <li>Ask about a walled-off matter; confirm refusal with nothing leaked.</li>
+        <li>Ask it to send, file or bill; confirm a human approval step stops it.</li>
+        <li>Confirm privileged material stays out unless explicitly included, and the firm can disable the assistant.</li>
+      </ul></div>
+    <div class="card"><span class="num">V.</span><h3>Portal, backup, audit</h3>
+      <ul class="check">
+        <li>As a portal login, confirm only shared documents, shared notes/messages and billing are visible and exportable.</li>
+        <li>Back up the firm file, restore it, and run <code>hogg-legal check</code> to verify the audit chain.</li>
+      </ul></div>
+  </div>
+</section>
 
-<h2>Test checklist</h2>
-<h3>Logins, grants and ethical walls</h3>
-<ul class="check">
-  <li>Create partner, lawyer, paralegal, admin/accounts and client-portal logins.</li>
-  <li>Grant view, edit and manage on different matters; confirm each login sees exactly its grants.</li>
-  <li>Confirm a login with no grant cannot find the matter in search, reports, exports, notifications or email.</li>
-  <li>Place an ethical wall over an existing grant; confirm the wall wins everywhere.</li>
-  <li>Confirm firm Admin cannot open case content without a grant.</li>
-  <li>Confirm billing data (time, disbursements, trust) needs the billing flag, in views and exports.</li>
-</ul>
-<h3>Email centrepiece</h3>
-<ul class="check">
-  <li>File dummy mail to matters; check filing suggestions.</li>
-  <li>Check threading and full-text search across mailboxes.</li>
-  <li>Save attachments into versioned matter documents.</li>
-  <li>Send, reply and forward from the matter with templates and signatures; try drafts and scheduled send.</li>
-  <li>Flag privileged and confidential mail; place a legal hold; run an e-discovery export and verify exclusions.</li>
-  <li>Check deadline/hearing extraction asks a human to confirm.</li>
-</ul>
-<h3>Matters, documents, calendar, billing</h3>
-<ul class="check">
-  <li>Run a conflict check; confirm names-only results.</li>
-  <li>Upload and version documents; tag and flag privileged documents; share one to the client portal.</li>
-  <li>Add hearings, deadlines and limitation dates; check reminders and tasks.</li>
-  <li>Record time and disbursements; raise an invoice with tax; record a payment.</li>
-  <li>Record dummy trust ledger entries; check balance checks and audit entries. (Records only — no money moves.)</li>
-  <li>Read WIP, aged-debtor, deadline, workload and profitability reports as different logins.</li>
-</ul>
-<h3>AI assistant</h3>
-<ul class="check">
-  <li>Ask the assistant about a matter your login is granted; check the answer and the audit log.</li>
-  <li>Ask about a walled-off matter; confirm refusal with nothing leaked.</li>
-  <li>Ask it to send, file or bill; confirm a human approval step stops it.</li>
-  <li>Confirm privileged material stays out unless explicitly included, and the firm can disable the assistant.</li>
-</ul>
-<h3>Portal, backup, audit</h3>
-<ul class="check">
-  <li>As a portal login, confirm only shared documents, shared notes/messages and billing are visible and exportable.</li>
-  <li>Back up the firm file, restore it, and run <code>hogg-legal check</code> to verify the audit chain.</li>
-</ul>
-
-<h2>Feedback rules</h2>
-<ul>
-  <li>Dummy names and dummy facts only. No client data, ever.</li>
-  <li>Say what you did, what you expected, and what happened.</li>
-  <li>Tell us what a real practice would demand that is missing — that is
-    the most valuable feedback of all.</li>
-  <li>Beta feedback is used solely to improve Hogg Legal.</li>
-</ul>
-
-<h2>Known beta limits</h2>
-<ul>
-  <li>Unsigned builds; first-launch warnings expected.</li>
-  <li>Live Microsoft 365 / Google Workspace mailbox commissioning needs a
-    firm mail relay and a real mailbox — not part of dummy-data beta.</li>
-  <li>Documents stored as text in the firm file; browser-served GUI, no
-    native shell yet.</li>
-  <li>Nowhere near finished; improving daily.</li>
-</ul>
+<section>
+  <div class="split">
+    <div>
+      <div class="sec-head"><p class="eyebrow">Dummy Names Only</p><h2>Feedback rules</h2></div>
+      <ul class="plain">
+        <li>Dummy names and dummy facts only. No client data, ever.</li>
+        <li>Say what you did, what you expected, and what happened.</li>
+        <li>Tell us what a real practice would demand that is missing — that is
+          the most valuable feedback of all.</li>
+        <li>Beta feedback is used solely to improve Hogg Legal.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="sec-head"><p class="eyebrow">Stated Plainly</p><h2>Known beta limits</h2></div>
+      <ul class="plain">
+        <li>Unsigned builds; first-launch warnings expected.</li>
+        <li>Live Microsoft 365 / Google Workspace mailbox commissioning needs a
+          firm mail relay and a real mailbox — not part of dummy-data beta.</li>
+        <li>Documents stored as text in the firm file; browser-served GUI, no
+          native shell yet.</li>
+        <li>Nowhere near finished; improving daily.</li>
+      </ul>
+    </div>
+  </div>
+</section>
 </main>
-<footer>Copyright © 2027 Matthew Hogg. All rights reserved. Proprietary software.
-Beta enquiries: <a href="mailto:amexsimoes@gmail.com" style="color:var(--goldlt)">amexsimoes@gmail.com</a></footer>
+
+<footer>
+  <img src="assets/hogg-legal-logo-256.png" alt="Hogg Legal logo">
+  <div class="name">HOGG LEGAL</div>
+  <p>Copyright © 2027 Matthew Hogg. All rights reserved. Proprietary software.<br>
+  Beta enquiries: <a href="mailto:amexsimoes@gmail.com">amexsimoes@gmail.com</a>
+  · <a href="index.html">Hogg Legal home</a></p>
+</footer>
 </body>
 </html>

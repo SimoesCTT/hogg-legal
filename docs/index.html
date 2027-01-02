@@ -10,90 +10,122 @@
 <meta property="og:image" content="assets/hogg-legal-banner.png">
 <link rel="icon" href="assets/hogg-legal-logo-256.png">
 <style>
-:root{--navy:#0d1829;--navy2:#14243b;--gold:#c9a227;--goldlt:#e2c46a;--cream:#f4f1ea;--muted:#b0bac8;--ink:#1c2733;--paper:#f7f5ef;--line:#e2ddcf}
+:root{--navy:#0b1524;--navy2:#122036;--navy3:#1a2c47;--gold:#c9a227;--goldlt:#e2c46a;--cream:#f4f1ea;--muted:#a9b4c4;--ink:#1c2733;--body:#3d4a59;--paper:#f7f5ef;--line:#e3ddcd;--serif:Georgia,'Iowan Old Style',Palatino,'Palatino Linotype','Times New Roman',serif;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;font-family:Helvetica,Arial,sans-serif;font-size:17px;color:var(--ink);background:var(--paper);line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-h1,h2,h3{font-family:Georgia,'Times New Roman',serif;line-height:1.18;text-wrap:balance;margin:0}
+body{margin:0;font-family:var(--sans);font-size:17px;color:var(--body);background:var(--paper);line-height:1.68;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{font-family:var(--serif);color:var(--navy);line-height:1.16;text-wrap:balance;margin:0;font-weight:normal}
 p{margin:0 0 16px;max-width:68ch}
 p:last-child{margin-bottom:0}
-a{color:#8a6d14;text-underline-offset:2px}
-strong{color:inherit}
-header{background:var(--navy);color:var(--cream);padding:16px 32px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-header img{width:52px;height:52px;display:block}
-header .name{font-family:Georgia,serif;font-size:23px;letter-spacing:.22em;font-weight:bold;line-height:1}
-header nav{margin-left:auto;display:flex;gap:8px 28px;flex-wrap:wrap}
-header nav a{color:var(--cream);text-decoration:none;font-size:15px;padding:6px 0}
-header nav a:hover{color:var(--goldlt)}
-header>a{color:var(--cream);text-decoration:none;margin-left:auto;font-size:15px;padding:6px 0}
-.btn{display:inline-block;background:var(--gold);color:var(--navy);font-weight:bold;text-decoration:none;padding:14px 30px;border-radius:4px;margin:8px 6px 0;line-height:1.3}
-.btn.ghost{background:transparent;color:var(--cream);border:1px solid var(--gold)}
-.warn{background:#fff8e1;border:1px solid var(--gold);border-left:6px solid var(--gold);padding:20px 24px;border-radius:4px;margin:24px 0;line-height:1.6}
-.warn p{margin:0}
-ul.check{list-style:none;padding:0;margin:0 0 8px}
-ul.check li{padding:7px 0 7px 34px;position:relative;line-height:1.6}
-ul.check li:before{content:"☐";position:absolute;left:2px;top:5px;color:var(--gold);font-size:18px;line-height:1.4}
-ol{margin:0 0 24px;padding-left:26px}
-ol li{margin-bottom:16px;padding-left:6px;line-height:1.65}
-ol li:last-child{margin-bottom:0}
-ul{margin:0 0 24px;padding-left:24px}
-ul li{margin-bottom:10px;line-height:1.65}
-ul li:last-child{margin-bottom:0}
-code{background:#ece7d9;padding:1px 6px;border-radius:3px;font-size:.92em}
-footer{background:var(--navy);color:var(--muted);padding:48px 32px;text-align:center;margin-top:80px;font-size:14px;line-height:1.7}
-footer p{margin:0 auto;max-width:72ch}
-footer .name{font-family:Georgia,serif;letter-spacing:.22em;color:var(--cream);font-size:18px;margin-bottom:14px;line-height:1.3}
-@media(max-width:640px){
+a{color:#8a6d14;text-underline-offset:3px}
+strong{color:var(--ink)}
+.eyebrow{font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);font-weight:bold;margin:0 0 18px}
+header{position:sticky;top:0;z-index:10;background:rgba(11,21,36,.97);color:var(--cream);padding:14px 40px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid rgba(201,162,39,.45)}
+header img{width:50px;height:50px;display:block}
+header .name{font-family:var(--serif);font-size:22px;letter-spacing:.24em;line-height:1;color:var(--cream)}
+header .tag{display:block;font-family:var(--sans);font-size:10px;letter-spacing:.3em;color:var(--goldlt);margin-top:5px;text-transform:uppercase}
+header nav{margin-left:auto;display:flex;gap:6px 30px;flex-wrap:wrap}
+header nav a,header>a{color:var(--cream);text-decoration:none;font-size:13px;letter-spacing:.14em;text-transform:uppercase;padding:8px 0;border-bottom:2px solid transparent}
+header nav a:hover,header>a:hover{color:var(--goldlt);border-bottom-color:var(--gold)}
+header>a{margin-left:auto}
+.btn{display:inline-block;background:linear-gradient(180deg,var(--goldlt),var(--gold));color:var(--navy);font-weight:bold;font-size:15px;letter-spacing:.04em;text-decoration:none;padding:15px 34px;border-radius:3px;margin:8px 8px 0;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent;color:var(--cream);border:1px solid rgba(201,162,39,.8);box-shadow:none}
+.btn.ghost.dark{color:var(--navy)}
+.hero{background:radial-gradient(900px 480px at 50% -80px,rgba(201,162,39,.22),transparent 65%),linear-gradient(180deg,var(--navy2),var(--navy));color:var(--cream);padding:104px 32px 0;text-align:center}
+.hero img.mark{width:104px;height:104px;margin:0 auto 30px;display:block}
+.hero h1{color:var(--cream);font-size:62px;letter-spacing:.005em;max-width:17ch;margin:0 auto}
+.hero h1 em{color:var(--goldlt);font-style:italic}
+.rule{display:flex;align-items:center;justify-content:center;gap:14px;margin:38px auto}
+.rule:before,.rule:after{content:"";width:110px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+.rule:after{background:linear-gradient(90deg,var(--gold),transparent)}
+.rule span{width:9px;height:9px;background:var(--gold);transform:rotate(45deg)}
+.hero p.lede{max-width:74ch;margin:0 auto 20px;font-size:19.5px;line-height:1.66;color:#e9e5d9}
+.hero p.sub{color:var(--muted);font-size:16px;margin:0 auto 36px;max-width:68ch}
+.strip{max-width:1080px;margin:72px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));border-top:1px solid rgba(201,162,39,.4)}
+.strip div{padding:26px 22px 30px;border-left:1px solid rgba(244,241,234,.12)}
+.strip div:first-child{border-left:none}
+.strip b{display:block;font-family:var(--serif);font-weight:normal;font-size:20px;color:var(--cream);margin-bottom:6px}
+.strip span{font-size:13.5px;color:var(--muted);line-height:1.55;display:block}
+main{max-width:1120px;margin:0 auto;padding:0 32px}
+section{padding:84px 0 12px}
+.sec-head{max-width:760px;margin-bottom:44px}
+h2{font-size:38px;margin-bottom:20px}
+h2:after{content:"";display:block;width:72px;height:3px;background:var(--gold);margin-top:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:26px}
+.card{background:#fff;border:1px solid var(--line);border-radius:4px;padding:34px 32px;box-shadow:0 2px 10px rgba(13,24,41,.05);position:relative}
+.card:before{content:"";position:absolute;top:0;left:32px;width:44px;height:3px;background:var(--gold)}
+.card .num{font-family:var(--serif);font-style:italic;color:var(--gold);font-size:15px;letter-spacing:.18em;display:block;margin-bottom:14px}
+.card h3{font-size:23px;margin-bottom:14px}
+.card p{font-size:16px;margin:0}
+.panel{background:linear-gradient(160deg,var(--navy2),var(--navy));color:#dfe4ec;border-radius:6px;padding:56px;box-shadow:0 18px 44px rgba(11,21,36,.22)}
+.panel h2{color:var(--cream)}
+.panel p{max-width:74ch}
+.panel strong{color:var(--cream)}
+.panel a{color:var(--goldlt)}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:26px}
+.split .panel{padding:48px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:16px;box-shadow:0 2px 10px rgba(13,24,41,.05)}
+td,th{border:1px solid var(--line);padding:18px 22px;text-align:left;line-height:1.55}
+th{background:var(--navy);color:var(--cream);font-family:var(--serif);font-weight:normal;font-size:18px;letter-spacing:.04em}
+td:first-child{color:var(--ink);font-weight:bold}
+ol.steps{list-style:none;counter-reset:step;margin:36px 0 8px;padding:0}
+ol.steps li{counter-increment:step;position:relative;padding:4px 0 26px 64px;line-height:1.66;max-width:78ch}
+ol.steps li:before{content:counter(step);position:absolute;left:0;top:0;width:42px;height:42px;border:1px solid var(--gold);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:19px;color:var(--goldlt)}
+.panel ol.steps li:before{color:var(--goldlt)}
+ol.steps li strong{display:block;font-family:var(--serif);font-weight:normal;font-size:20px;margin-bottom:6px}
+.warn{background:#fff8e1;border:1px solid var(--gold);border-left:6px solid var(--gold);padding:22px 26px;border-radius:4px;margin:32px 0;line-height:1.62;color:var(--body)}
+.warn strong{color:var(--ink)}
+.panel .warn{background:rgba(244,241,234,.06);color:#e9e5d9}
+.panel .warn strong{color:var(--goldlt)}
+h3.check-head{font-size:24px;margin:48px 0 18px}
+.panel h3.check-head{color:var(--cream)}
+ul.check{list-style:none;padding:0;margin:0}
+ul.check li{padding:9px 0 9px 36px;position:relative;line-height:1.62;border-bottom:1px solid rgba(127,140,160,.18)}
+ul.check li:last-child{border-bottom:none}
+ul.check li:before{content:"☐";position:absolute;left:2px;top:7px;color:var(--gold);font-size:18px}
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain li{padding:10px 0 10px 28px;position:relative;line-height:1.66;border-bottom:1px solid var(--line)}
+ul.plain li:last-child{border-bottom:none}
+ul.plain li:before{content:"";position:absolute;left:2px;top:22px;width:8px;height:8px;background:var(--gold);transform:rotate(45deg)}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:0 56px}
+.terms{text-align:center;max-width:760px;margin:0 auto;padding-bottom:24px}
+.terms h2:after{margin-left:auto;margin-right:auto}
+.terms p{margin-left:auto;margin-right:auto}
+code{background:#ece7d9;padding:2px 7px;border-radius:3px;font-size:.92em;color:var(--ink)}
+.btnrow{margin:36px 0 4px}
+footer{background:var(--navy);color:var(--muted);padding:64px 32px 48px;text-align:center;margin-top:96px;font-size:14px;line-height:1.75;border-top:3px solid var(--gold)}
+footer img{width:64px;height:64px;margin:0 auto 20px;display:block}
+footer .name{font-family:var(--serif);letter-spacing:.26em;color:var(--cream);font-size:19px;margin-bottom:16px}
+footer p{margin:0 auto;max-width:74ch}
+footer a{color:var(--goldlt);text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:680px){
  body{font-size:16px}
- header{padding:14px 20px;gap:12px}
+ header{padding:12px 20px;gap:12px;position:static}
  header img{width:44px;height:44px}
- header .name{font-size:19px}
- header nav{margin-left:0;gap:4px 20px}
- .btn{display:block;margin:12px 0 0;text-align:center}
- footer{padding:40px 20px;margin-top:64px}
-}
-
-.hero{background:var(--navy);color:var(--cream);padding:88px 32px 96px;text-align:center;border-top:3px solid var(--gold)}
-.hero h1{font-size:52px;letter-spacing:.01em;margin:0 auto 8px;max-width:16ch}
-.hero .rule{width:180px;height:3px;background:var(--gold);margin:32px auto}
-.hero p{max-width:72ch;margin:0 auto 20px;font-size:19px;line-height:1.65;color:#e8e4d8}
-.hero .sub{color:var(--muted);font-size:16px;margin-bottom:32px}
-main{max-width:1080px;margin:0 auto;padding:8px 32px 0}
-section{padding:56px 0 8px}
-section:first-child{padding-top:64px}
-h2{font-size:32px;color:var(--navy);border-bottom:3px solid var(--gold);padding-bottom:12px;margin-bottom:28px}
-h3{font-size:21px;color:var(--navy)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px;margin:0}
-.card{background:#fff;border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:6px;padding:28px}
-.card h3{margin-bottom:12px}
-.card p{margin:0;font-size:16px;line-height:1.65}
-.beta{background:var(--navy);color:var(--cream);border-radius:8px;padding:48px}
-.beta h2{color:var(--cream);border-bottom-color:var(--gold)}
-.beta h3{color:var(--cream);margin:40px 0 16px}
-.beta p{max-width:72ch}
-.beta a{color:var(--goldlt)}
-.beta .warn{background:var(--navy2);color:var(--cream)}
-table{border-collapse:collapse;width:100%;background:#fff;margin-bottom:24px;font-size:16px}
-td,th{border:1px solid var(--line);padding:14px 18px;text-align:left;line-height:1.55}
-th{background:var(--navy);color:var(--cream);font-weight:bold}
-@media(max-width:640px){
- .hero{padding:56px 20px 64px}
- .hero h1{font-size:36px}
- .hero p{font-size:17px}
+ header .name{font-size:18px}
+ header nav{margin-left:0;gap:2px 20px}
+ .hero{padding:64px 20px 0}
+ .hero h1{font-size:40px}
+ .hero p.lede{font-size:17.5px}
+ .strip{margin-top:52px}
+ .strip div{border-left:none;border-top:1px solid rgba(244,241,234,.12);padding:20px 8px 24px}
  main{padding:0 20px}
- section{padding:44px 0 4px}
- section:first-child{padding-top:48px}
- h2{font-size:27px;margin-bottom:22px}
- .card{padding:24px}
- .beta{padding:32px 24px}
- td,th{padding:12px 14px}
+ section{padding:60px 0 8px}
+ h2{font-size:30px}
+ .card{padding:28px 24px}
+ .panel,.split .panel{padding:34px 24px}
+ .btn{display:block;margin:12px 0 0;text-align:center}
+ ol.steps li{padding-left:56px}
+ footer{padding:52px 20px 40px;margin-top:72px}
 }
 </style>
 </head>
 <body>
 <header>
   <img src="assets/hogg-legal-logo-256.png" alt="Hogg Legal logo">
-  <span class="name">HOGG LEGAL</span>
+  <span class="name">HOGG LEGAL<span class="tag">Practice Software</span></span>
   <nav>
     <a href="#what">What it does</a>
     <a href="#access">Access &amp; walls</a>
@@ -105,9 +137,11 @@ th{background:var(--navy);color:var(--cream);font-weight:bold}
 </header>
 
 <div class="hero">
-  <h1>Email at the centre<br>of the practice.</h1>
-  <div class="rule"></div>
-  <p>Hogg Legal is full law-firm practice software for macOS and Windows.
+  <img class="mark" src="assets/hogg-legal-logo.png" alt="Hogg Legal column-and-scales mark">
+  <p class="eyebrow">Proprietary Practice Software · macOS &amp; Windows</p>
+  <h1>Email at the centre<br>of the <em>practice.</em></h1>
+  <div class="rule"><span></span></div>
+  <p class="lede">Hogg Legal is full law-firm practice software for macOS and Windows.
   Every mailbox, matter, document, deadline and bill in one place — with
   per-case access grants and ethical walls enforced in the data layer,
   deny by default.</p>
@@ -115,13 +149,24 @@ th{background:var(--navy);color:var(--cream);font-weight:bold}
   dependency for core use. Your firm file, on your machine, backed up by you.</p>
   <a class="btn" href="#beta">Join the beta</a>
   <a class="btn ghost" href="#what">See what it does</a>
+  <div class="strip">
+    <div><b>Deny by default</b><span>No login sees a case it has not been granted — Admin included.</span></div>
+    <div><b>Ethical walls</b><span>Walls override grants, in search, reports, exports and email alike.</span></div>
+    <div><b>Audit chain</b><span>Every view, change and export written to a hash-chained log.</span></div>
+    <div><b>Your firm file</b><span>Self-hosted and offline-capable. No subscription, no cloud lock-in.</span></div>
+  </div>
 </div>
 
 <main>
 <section id="what">
-  <h2>What it does</h2>
+  <div class="sec-head">
+    <p class="eyebrow">The Practice, Whole</p>
+    <h2>What it does</h2>
+    <p>One system for the whole firm — mail, matters, documents, diary,
+    billing and the client portal — under one set of access rules.</p>
+  </div>
   <div class="grid">
-    <div class="card"><h3>Email, the centrepiece</h3>
+    <div class="card"><span class="num">I.</span><h3>Email, the centrepiece</h3>
       <p>Firm and personal mailboxes (IMAP/SMTP; Microsoft 365 and Google
       Workspace documented), unified inbox, filing to matters with
       suggestions, threading and full-text search. Attachments land in
@@ -129,25 +174,25 @@ th{background:var(--navy);color:var(--cream);font-weight:bold}
       with templates and signatures; drafts and scheduled send; deadline
       and hearing extraction for human confirmation; privilege and
       confidentiality flags, legal hold, and e-discovery export.</p></div>
-    <div class="card"><h3>Matters &amp; clients</h3>
+    <div class="card"><span class="num">II.</span><h3>Matters &amp; clients</h3>
       <p>Clients, contacts and conflict checks with names-only results.
       Matters carry parties, opposing parties, court, jurisdiction,
       practice area, status, limitation dates, case team and access
       grants. Correspondence, notes and a case timeline on every file.</p></div>
-    <div class="card"><h3>Documents</h3>
+    <div class="card"><span class="num">III.</span><h3>Documents</h3>
       <p>Upload, versioning, search, tags, privilege flags and client
       sharing — shared only where a grant says so, and never privileged
       material by accident.</p></div>
-    <div class="card"><h3>Calendar &amp; tasks</h3>
+    <div class="card"><span class="num">IV.</span><h3>Calendar &amp; tasks</h3>
       <p>Hearings, deadlines, mentions, conferences and limitation dates
       with reminders, plus tasks and workflow checklists for the team.</p></div>
-    <div class="card"><h3>Billing &amp; trust records</h3>
+    <div class="card"><span class="num">V.</span><h3>Billing &amp; trust records</h3>
       <p>Time recording, disbursements, invoicing with tax and payments
       received. Trust and client-money ledger records with balance checks
       and strict audit — record-keeping only; Hogg Legal never moves
       money. Reports cover WIP, aged debtors, deadlines, workload and
       matter profitability.</p></div>
-    <div class="card"><h3>Client portal</h3>
+    <div class="card"><span class="num">VI.</span><h3>Client portal</h3>
       <p>Per-client, per-case access to shared non-privileged documents,
       shared notes and messages, and billing. Portal logins export only
       what they may see; time, disbursements and trust records export only
@@ -156,49 +201,58 @@ th{background:var(--navy);color:var(--cream);font-weight:bold}
 </section>
 
 <section id="access">
-  <h2>Access grants &amp; ethical walls</h2>
-  <p>Partners, lawyers and solicitors, paralegals, legal assistants,
-  admin and accounts staff, and client-portal users each have their own
-  login. A login only sees and can act on cases it has been granted —
-  view, edit or manage, with a separate billing flag. Deny by default:
-  no role bypasses case content, including firm Admin. Ethical walls
-  override grants.</p>
-  <p>Search, reports, exports, notifications, email and the AI interface
-  all enforce the same grants in the data layer, and every view, change
-  and export is written to a hash-chained audit log.</p>
-</section>
-
-<section id="ai">
-  <h2>AI assistant, under the same rules</h2>
-  <p>An AI assistant interface (MCP server plus local API) is built in,
-  scoped to each login's grants and walls. Privileged material is
-  excluded unless explicitly included. Everything the assistant does is
-  audit-logged, and a human must approve before anything is sent, filed,
-  deleted, billed or changed in trust records. The firm can disable the
-  assistant entirely or keep it local-only.</p>
+  <div class="split">
+    <div class="panel">
+      <p class="eyebrow">Confidentiality, Enforced</p>
+      <h2>Access grants &amp; ethical walls</h2>
+      <p>Partners, lawyers and solicitors, paralegals, legal assistants,
+      admin and accounts staff, and client-portal users each have their own
+      login. A login only sees and can act on cases it has been granted —
+      view, edit or manage, with a separate billing flag. <strong>Deny by
+      default:</strong> no role bypasses case content, including firm Admin.
+      Ethical walls override grants.</p>
+      <p>Search, reports, exports, notifications, email and the AI interface
+      all enforce the same grants in the data layer, and every view, change
+      and export is written to a hash-chained audit log.</p>
+    </div>
+    <div class="panel" id="ai">
+      <p class="eyebrow">Assistance, Governed</p>
+      <h2>AI assistant, under the same rules</h2>
+      <p>An AI assistant interface (MCP server plus local API) is built in,
+      scoped to each login's grants and walls. Privileged material is
+      excluded unless explicitly included. Everything the assistant does is
+      audit-logged, and <strong>a human must approve</strong> before anything
+      is sent, filed, deleted, billed or changed in trust records. The firm
+      can disable the assistant entirely or keep it local-only.</p>
+    </div>
+  </div>
 </section>
 
 <section>
-  <h2>Platforms</h2>
+  <div class="sec-head">
+    <p class="eyebrow">Apple &amp; Windows</p>
+    <h2>Platforms</h2>
+  </div>
   <table>
     <tr><th>Platform</th><th>Package</th></tr>
     <tr><td>Apple macOS (Apple Silicon + Intel)</td><td>Universal <code>.app</code> + <code>.dmg</code></td></tr>
     <tr><td>Windows</td><td>Zip + Inno Setup installer</td></tr>
   </table>
-  <p>It runs on one firm machine or server and serves the GUI to the team
+  <p style="margin-top:24px">It runs on one firm machine or server and serves the GUI to the team
   on the local network. Put TLS in front of it before exposing it beyond
   a trusted network.</p>
 </section>
 
 <section id="beta">
-  <div class="beta">
+  <div class="panel">
+    <p class="eyebrow">Beta Programme</p>
     <h2>Beta testing — for law firms &amp; legal teams</h2>
     <p>Hogg Legal is in active development (version 1.0.1, improving
     daily) and beta access is open to law firms and legal teams who want
     to test it on dummy matters and tell us what a real practice demands.
     It is proprietary software: beta access is granted case by case, and
     there is no public download promise.</p>
-    <ol>
+    <ol class="steps">
       <li><strong>Request beta access.</strong> Open a
         <a href="https://github.com/SimoesCTT/hogg-legal/issues/new?template=beta-request.yml">beta request</a>
         on GitHub, or email
@@ -223,27 +277,35 @@ th{background:var(--navy);color:var(--cream);font-weight:bold}
       never contain client data, client names, matter details or mailbox
       contents. Describe behaviour with dummy names only. Anything you
       send is used solely to improve Hogg Legal.</div>
-    <h3>Beta test checklist</h3>
+    <h3 class="check-head">Beta test checklist</h3>
+    <div class="two-col">
     <ul class="check">
       <li>Logins: create partner, lawyer, paralegal, admin and portal logins; confirm each sees only its grants.</li>
       <li>Ethical walls: wall a login off a matter it was granted; confirm search, reports, exports and email all respect the wall.</li>
       <li>Admin limits: confirm firm Admin cannot open case content without a grant.</li>
       <li>Email: file dummy mail to matters, check threading, search, attachments into documents, send/reply from the matter.</li>
       <li>Privilege &amp; hold: flag privileged mail, place a legal hold, run an e-discovery export and check exclusions.</li>
+    </ul>
+    <ul class="check">
       <li>Billing: record time and disbursements, raise an invoice, check WIP and aged-debtor reports obey the billing flag.</li>
       <li>Trust ledger: record dummy trust entries and confirm balance checks and audit entries.</li>
       <li>AI assistant: ask it about a matter you are walled off from; confirm refusal, audit log, and human approval before send/file/bill.</li>
       <li>Client portal: confirm a portal login sees only shared documents, shared notes/messages and billing.</li>
       <li>Backup &amp; restore: back up the firm file, restore it, and verify the audit chain.</li>
     </ul>
-    <p>Full checklist and feedback guidance:
+    </div>
+    <p style="margin-top:32px">Full checklist and feedback guidance:
       <a href="beta.html">the beta testing page</a>.</p>
   </div>
 </section>
 
 <section id="limits">
-  <h2>Honest limits</h2>
-  <ul>
+  <div class="sec-head">
+    <p class="eyebrow">Stated Plainly</p>
+    <h2>Honest limits</h2>
+  </div>
+  <div class="two-col">
+  <ul class="plain">
     <li>No signed or notarised installer yet; beta builds may trigger
       macOS Gatekeeper or Windows SmartScreen warnings.</li>
     <li>Live Microsoft 365 / Google Workspace mailbox connection needs the
@@ -252,6 +314,8 @@ th{background:var(--navy);color:var(--cream);font-weight:bold}
     <li>Documents are stored as text content in the firm file; very large
       document sets belong in the firm's document store with Hogg Legal
       holding the index.</li>
+  </ul>
+  <ul class="plain">
     <li>The GUI is served by the binary to the browser; there is no native
       AppKit or WinUI shell yet.</li>
     <li>Trust functions are ledger records only and never move money.
@@ -259,23 +323,28 @@ th{background:var(--navy);color:var(--cream);font-weight:bold}
     <li>It is nowhere near finished. It improves daily, and beta feedback
       shapes what gets built next.</li>
   </ul>
+  </div>
 </section>
 
 <section>
-  <h2>Terms</h2>
-  <p>Hogg Legal is proprietary software. Copyright © 2027 Matthew Hogg.
-  All rights reserved. The source repository is public for inspection
-  only; that grants no licence to use, copy or redistribute the software.
-  Beta access is granted case by case under written permission. It is
-  not sold in any store.</p>
+  <div class="terms">
+    <p class="eyebrow">Proprietary</p>
+    <h2>Terms</h2>
+    <p>Hogg Legal is proprietary software. Copyright © 2027 Matthew Hogg.
+    All rights reserved. The source repository is public for inspection
+    only; that grants no licence to use, copy or redistribute the software.
+    Beta access is granted case by case under written permission. It is
+    not sold in any store.</p>
+  </div>
 </section>
 </main>
 
 <footer>
+  <img src="assets/hogg-legal-logo-256.png" alt="Hogg Legal logo">
   <div class="name">HOGG LEGAL</div>
   <p>Copyright © 2027 Matthew Hogg. All rights reserved. Proprietary software.<br>
-  Beta enquiries: <a href="mailto:amexsimoes@gmail.com" style="color:var(--goldlt)">amexsimoes@gmail.com</a>
-  · <a href="https://github.com/SimoesCTT/hogg-legal" style="color:var(--goldlt)">github.com/SimoesCTT/hogg-legal</a></p>
+  Beta enquiries: <a href="mailto:amexsimoes@gmail.com">amexsimoes@gmail.com</a>
+  · <a href="https://github.com/SimoesCTT/hogg-legal">github.com/SimoesCTT/hogg-legal</a></p>
 </footer>
 </body>
 </html>
