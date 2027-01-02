@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hogg Legal — Law-Firm Practice Software</title>
-<meta name="description" content="Hogg Legal: proprietary law-firm practice software for macOS and Windows. Email at the centre, per-case access grants and ethical walls, deny by default, AI assistant approval-gated. Beta testing open to law firms.">
+<meta name="description" content="Hogg Legal: proprietary law-firm practice software for macOS and Windows, built in Rust as one self-contained binary. Email at the centre, per-case access grants and ethical walls, deny by default, AI assistant approval-gated. Beta testing open to law firms.">
 <meta property="og:title" content="Hogg Legal — Law-Firm Practice Software">
 <meta property="og:description" content="Email-centred practice software. Ethical walls, deny by default. Beta testing open to law firms.">
 <meta property="og:image" content="assets/hogg-legal-banner.png">
@@ -130,6 +130,7 @@ footer a:hover{text-decoration:underline}
     <a href="#what">What it does</a>
     <a href="#access">Access &amp; walls</a>
     <a href="#ai">AI assistant</a>
+    <a href="#rust">Built in Rust</a>
     <a href="#beta">Beta testing</a>
     <a href="#limits">Honest limits</a>
     <a href="https://github.com/SimoesCTT/hogg-legal">GitHub</a>
@@ -138,10 +139,11 @@ footer a:hover{text-decoration:underline}
 
 <div class="hero">
   <img class="mark" src="assets/hogg-legal-logo.png" alt="Hogg Legal column-and-scales mark">
-  <p class="eyebrow">Proprietary Practice Software · macOS &amp; Windows</p>
+  <p class="eyebrow">Proprietary Practice Software · Built in Rust · macOS &amp; Windows</p>
   <h1>Email at the centre<br>of the <em>practice.</em></h1>
   <div class="rule"><span></span></div>
-  <p class="lede">Hogg Legal is full law-firm practice software for macOS and Windows.
+  <p class="lede">Hogg Legal is full law-firm practice software for macOS and Windows,
+  built in Rust as one self-contained binary.
   Every mailbox, matter, document, deadline and bill in one place — with
   per-case access grants and ethical walls enforced in the data layer,
   deny by default.</p>
@@ -225,6 +227,33 @@ footer a:hover{text-decoration:underline}
       is sent, filed, deleted, billed or changed in trust records. The firm
       can disable the assistant entirely or keep it local-only.</p>
     </div>
+  </div>
+</section>
+
+<section id="rust">
+  <div class="sec-head">
+    <p class="eyebrow">Built in Rust</p>
+    <h2>One Rust binary, on your machines</h2>
+    <p>Hogg Legal is written in Rust, a modern programming language built
+    for reliability. In plain terms, that choice is about trust: the whole
+    practice system compiles into one self-contained program, with no
+    tangle of runtime dependencies to install, update or break.</p>
+  </div>
+  <div class="grid">
+    <div class="card"><span class="num">I.</span><h3>Memory-safe by design</h3>
+      <p>Rust's compiler rejects whole classes of memory errors before the
+      program ever runs — the kind of faults behind many crashes and
+      security holes in older software. Fewer surprises in the code means
+      fewer surprises on a client file.</p></div>
+    <div class="card"><span class="num">II.</span><h3>One binary, nothing to install</h3>
+      <p>There is no database server to administer and no runtime to keep
+      patched. Copy the single Rust binary onto a firm machine, run it,
+      and the team connects to it on the local network.</p></div>
+    <div class="card"><span class="num">III.</span><h3>Fast, offline, self-hosted</h3>
+      <p>Rust programs run at native speed, so search, filing and reports
+      stay quick on ordinary office hardware. Core use needs no internet
+      and no cloud account: the firm file stays on firm machines, backed
+      up by the firm.</p></div>
   </div>
 </section>
 

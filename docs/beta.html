@@ -135,12 +135,13 @@ section{padding-top:88px}
 
 <div class="hero">
   <img class="mark" src="assets/hogg-legal-logo.png" alt="Hogg Legal column-and-scales mark">
-  <p class="eyebrow">Beta Programme</p>
+  <p class="eyebrow">Beta Programme · Built in Rust</p>
   <h1>Beta testing <em>Hogg Legal</em></h1>
   <div class="rule"><span></span></div>
   <p class="lede">Proprietary law-firm practice software for macOS and
-  Windows, in active daily development (version 1.0.1). Beta testing is
-  open to law firms and legal teams.</p>
+  Windows, built in Rust as one self-contained binary, in active daily
+  development (version 1.0.1). Beta testing is open to law firms and
+  legal teams.</p>
   <p class="sub">Access is granted case by case under written permission —
   there is no public download promise, and beta builds are for evaluation
   on dummy data only.</p>
@@ -165,9 +166,11 @@ section{padding-top:88px}
       with your firm name, team size, platform (macOS or Windows), practice
       areas, and what you most want to test.</li>
     <li><strong>Receive a beta build</strong> for your platform, with
-      install notes. Builds are not yet signed or notarised; expect a
+      install notes. Hogg Legal is built in Rust and ships as one
+      self-contained binary — no runtime or database server to install.
+      Builds are not yet signed or notarised; expect a
       Gatekeeper or SmartScreen warning on first launch.</li>
-    <li><strong>Install and seed dummy data.</strong>
+    <li><strong>Install the Rust binary and seed dummy data.</strong>
       <code>hogg-legal demo</code> seeds a demonstration firm, or start
       clean with <code>hogg-legal init-admin</code> and invent matters.
       <code>hogg-legal serve --open</code> starts the GUI.</li>
