@@ -13,11 +13,35 @@ pub struct App {
     pub store: Store,
     pub path: PathBuf,
     pub sessions: HashMap<String, (String, i64)>, // token -> (user_id, expiry epoch)
+    /// Firm backup passphrase, memory only, never stored in the firm file.
+    pub backup_passphrase: Option<String>,
 }
 
 pub fn serve(path: PathBuf, bind: &str, port: u16) -> Result<(), String> {
     let store = Store::load(&path)?;
-    let app = Arc::new(Mutex::new(App { store, path, sessions: HashMap::new() }));
+    let env_pass = std::env::var("HOGG_LEGAL_BACKUP_PASSPHRASE").ok()
+        .filter(|p| crate::backup::check_passphrase(&store, p));
+    let app = Arc::new(Mutex::new(App {
+        store, path, sessions: HashMap::new(), backup_passphrase: env_pass,
+    }));
+    // Automatic backup scheduler: legal data backed up and synced always.
+    {
+        let app = Arc::clone(&app);
+        std::thread::spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            let mut app = app.lock().unwrap();
+            let pass = app.backup_passphrase.clone();
+            if let Some(result) = crate::backup::scheduler_tick(
+                &mut app.store, pass.as_deref(), now_epoch()) {
+                match &result {
+                    Ok(info) => println!("Automatic backup written: {}", info.filename),
+                    Err(e) => eprintln!("Automatic backup FAILED: {}", e),
+                }
+                let path = app.path.clone();
+                let _ = app.store.save(&path);
+            }
+        });
+    }
     let listener = TcpListener::bind((bind, port)).map_err(|e| e.to_string())?;
     println!("Hogg Legal running at http://{}:{}/  (Ctrl-C to stop)", bind, port);
     println!("Copyright (c) 2027 Matthew Hogg. All rights reserved.");
@@ -164,7 +188,7 @@ fn page(title: &str, user: Option<&Json>, body: &str) -> String {
              <a href=\"/reports\">Reports</a><a href=\"/notifications\">Notifications</a>\
              <a href=\"/search\">Search</a><a href=\"/ai\">AI assistant</a>{}<span class=\"small\">{} ({})</span>\
              <form method=\"post\" action=\"/logout\" style=\"display:inline\"><button>Log out</button></form>",
-            if u.field("role") == "Admin" { "<a href=\"/admin\">Admin</a>" } else { "" },
+            if u.field("role") == "Admin" { "<a href=\"/admin\">Admin</a><a href=\"/backup\">Backup</a>" } else { "" },
             esc(u.field("name")), esc(u.field("role"))),
         None => String::new(),
     };
@@ -249,6 +273,17 @@ fn handle(mut stream: TcpStream, app: Arc<Mutex<App>>) -> Result<(), String> {
                     &Json::obj(vec![("ok", Json::Bool(false)), ("error", Json::s(&e))]).to_string_pretty(), "");
                 Ok(())
             }
+        };
+    }
+    if req.method == "POST" && req.path.starts_with("/backup/") {
+        let result = backup_action(&mut app, &uid, &req.path, &f);
+        let path = app.path.clone();
+        let _ = app.store.save(&path);
+        return match result {
+            Ok(msg) => { redirect(&mut stream,
+                &format!("/backup?msg={}", url_encode(&msg)), ""); Ok(()) }
+            Err(e) => { redirect(&mut stream,
+                &format!("/backup?err={}", url_encode(&e)), ""); Ok(()) }
         };
     }
     if req.method == "POST" {
@@ -359,7 +394,7 @@ fn handle(mut stream: TcpStream, app: Arc<Mutex<App>>) -> Result<(), String> {
 
     // GET pages
     let body = match req.path.as_str() {
-        "/" => dashboard(&app.store, &uid, &user, &currency),
+        "/" => dashboard(&app.store, &uid, &user, &currency, app.backup_passphrase.is_some()),
         "/matters" => matters_page(&app.store, &uid),
         "/matter" => matter_page(&mut app.store, &uid, &q("id"), &currency),
         "/clients" => clients_page(&app.store, &uid),
@@ -383,7 +418,8 @@ fn handle(mut stream: TcpStream, app: Arc<Mutex<App>>) -> Result<(), String> {
                 "Content-Disposition: attachment; filename=\"hogg-legal-export.json\"\r\n");
             return Ok(());
         }
-        "/backup" => {
+        "/backup" => backup_page(&app.store, &user, app.backup_passphrase.is_some(), &q("msg"), &q("err")),
+        "/backup/download" => {
             return match app.store.backup(&uid) {
                 Ok(data) => {
                     let path = app.path.clone();
@@ -440,7 +476,7 @@ fn login_body(error: Option<&str>) -> String {
         error.map(|e| format!("<div class=\"err\">{}</div>", esc(e))).unwrap_or_default())
 }
 
-fn dashboard(store: &Store, uid: &str, user: &Json, currency: &str) -> String {
+fn dashboard(store: &Store, uid: &str, user: &Json, currency: &str, backup_unlocked: bool) -> String {
     let d = store.dashboard(uid);
     let events = store.upcoming_events(uid, &today(), 14);
     let mut rows = String::new();
@@ -459,9 +495,16 @@ fn dashboard(store: &Store, uid: &str, user: &Json, currency: &str) -> String {
         <input name=\"new\" type=\"password\" placeholder=\"New password (10+ characters)\" required>\
         <button>Change</button></form><p class=\"small\"><a href=\"/export\">Export my cases (JSON)</a></p></div>",
         esc(&format!("Welcome, {}", user.field("name"))),
-        if user.field_bool("must_change") {
-            "<div class=\"err\">Please change your temporary password below.</div>"
-        } else { "" },
+        &format!("{}{}",
+            if user.field_bool("must_change") {
+                "<div class=\"err\">Please change your temporary password below.</div>"
+            } else { "" },
+            if user.field("role") == "Admin" {
+                crate::backup::BackupSettings::from_store(store)
+                    .alert(backup_unlocked, now_epoch())
+                    .map(|a| format!("<div class=\"err\"><b>Backup:</b> {} <a href=\"/backup\">Open Backup page</a></div>", esc(&a)))
+                    .unwrap_or_default()
+            } else { String::new() }),
         d.field_i64("open_cases"), d.field_i64("my_open_tasks"),
         d.field_i64("events_next_14_days"), money(d.field_i64("wip_cents"), currency), rows)
 }
@@ -1002,7 +1045,8 @@ fn admin_page(store: &Store, uid: &str, user: &Json) -> String {
         <label class=\"small\">Tax basis points <input name=\"tax_bps\" type=\"number\" value=\"{}\" style=\"width:90px\"></label>\
         <button>Save</button></form>\
         <p class=\"small\">Audit chain: {}</p>\
-        <p><a href=\"/backup\">Download full firm backup (JSON)</a> - contains password hashes; store securely.</p></div>",
+        <p><a href=\"/backup\">Backup and sync settings</a> - automatic encrypted backups (Russian GOST: Kuznyechik + Streebog) to a synced folder, second drive or network share.</p>\
+        <p class=\"small\">Emergency only: <a href=\"/backup/download\">download unencrypted firm file (JSON)</a> - contains password hashes and all legal data in plaintext; never put this in a synced folder.</p></div>",
         rows,
         ROLES.iter().map(|r| format!("<option>{}</option>", r)).collect::<String>(),
         options(&clients, "id", "name"),
@@ -1254,4 +1298,225 @@ fn ai_page(store: &Store, uid: &str, user: &Json) -> String {
         <div class=\"card\"><h2>Pending AI proposals needing human approval</h2>\
         <table><tr><th>Date</th><th>Action</th><th>Case</th><th>Details</th><th>Decide</th></tr>{}</table></div>{}",
         rows, settings)
+}
+
+fn url_encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' =>
+                out.push(b as char),
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+/// Admin-only backup actions. Snapshot filenames are basenames inside the
+/// configured destination only; arbitrary paths are never accepted.
+fn backup_action(app: &mut App, uid: &str, path: &str,
+                 f: &dyn Fn(&str) -> String) -> Result<String, String> {
+    app.store.require_admin(uid)?;
+    let settings = crate::backup::BackupSettings::from_store(&app.store);
+    let snapshot_path = |name: &str| -> Result<PathBuf, String> {
+        let base = std::path::Path::new(name).file_name()
+            .map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if base.is_empty() || !base.ends_with(".hlgbak") || base != name {
+            return Err("invalid snapshot name".into());
+        }
+        Ok(PathBuf::from(settings.destination.trim()).join(base))
+    };
+    match path {
+        "/backup/settings" => {
+            crate::backup::configure(&mut app.store, uid, f("enabled") == "on",
+                f("interval_minutes").parse().unwrap_or(60), &f("destination"),
+                &f("destination_kind"),
+                f("keep_daily").parse().unwrap_or(14),
+                f("keep_weekly").parse().unwrap_or(8))?;
+            Ok("Backup settings saved.".into())
+        }
+        "/backup/passphrase" => {
+            if f("passphrase") != f("confirm") {
+                return Err("passphrases do not match".into());
+            }
+            crate::backup::set_passphrase(&mut app.store, uid, &f("passphrase"))?;
+            app.backup_passphrase = Some(f("passphrase"));
+            Ok("Backup passphrase set and unlocked for automatic backup. \
+                Store it somewhere safe outside this computer: losing it \
+                means backups cannot be restored.".into())
+        }
+        "/backup/unlock" => {
+            if crate::backup::check_passphrase(&app.store, &f("passphrase")) {
+                app.backup_passphrase = Some(f("passphrase"));
+                app.store.audit(uid, "backup.unlock", "",
+                    "backup passphrase unlocked for automatic backup");
+                Ok("Automatic backup unlocked.".into())
+            } else {
+                app.store.audit(uid, "backup.unlock_failed", "", "wrong passphrase");
+                Err("wrong backup passphrase".into())
+            }
+        }
+        "/backup/run" => {
+            let pass = app.backup_passphrase.clone()
+                .ok_or("unlock the backup passphrase first")?;
+            let info = crate::backup::create_snapshot(
+                &mut app.store, uid, &pass, now_epoch())?;
+            Ok(format!("Backup written: {} ({} bytes). If the destination \
+                is a synced folder it will now sync to the cloud encrypted.",
+                info.filename, info.size_bytes))
+        }
+        "/backup/verify" => {
+            let pass = app.backup_passphrase.clone()
+                .ok_or("unlock the backup passphrase first")?;
+            crate::backup::verify_snapshot(&mut app.store, uid,
+                &snapshot_path(&f("file"))?, &pass)?;
+            Ok(format!("{} verified: encryption, hashes and audit chain intact.",
+                f("file")))
+        }
+        "/backup/drill" => {
+            let pass = app.backup_passphrase.clone()
+                .ok_or("unlock the backup passphrase first")?;
+            let report = crate::backup::restore_drill(&mut app.store, uid,
+                &snapshot_path(&f("file"))?, &pass)?;
+            Ok(format!("Restore drill passed for {} (created {}): {} cases, \
+                {} documents, audit {} entries. Live data untouched.",
+                report.field("file"), report.field("created"),
+                report.get("counts").map(|c| c.field_i64("matters")).unwrap_or(0),
+                report.get("counts").map(|c| c.field_i64("documents")).unwrap_or(0),
+                report.field_i64("audit_entries")))
+        }
+        "/backup/restore" => {
+            if f("confirm") != "RESTORE" {
+                return Err("type RESTORE to confirm overwriting the live firm file".into());
+            }
+            if !crate::backup::check_passphrase(&app.store, &f("passphrase")) {
+                return Err("wrong backup passphrase".into());
+            }
+            let header = crate::backup::restore_snapshot(&mut app.store, uid,
+                &snapshot_path(&f("file"))?, &f("passphrase"))?;
+            app.backup_passphrase = Some(f("passphrase"));
+            Ok(format!("Restored from {} created {}. Backup settings and \
+                sync destination were kept, so automatic backup continues.",
+                f("file"), header.field("created")))
+        }
+        _ => Err("unknown backup action".into()),
+    }
+}
+
+fn backup_page(store: &Store, user: &Json, unlocked: bool, msg: &str, err: &str) -> String {
+    if user.field("role") != "Admin" {
+        return "<div class=\"err\">Firm Admin login required. Backup covers \
+            the whole firm file, so it is Admin-only and audit-logged; it \
+            does not give Admin case content.</div>".into();
+    }
+    let s = crate::backup::BackupSettings::from_store(store);
+    let now = now_epoch();
+    let alert = s.alert(unlocked, now)
+        .map(|a| format!("<div class=\"err\"><b>Backup needs attention:</b> {}</div>", esc(&a)))
+        .unwrap_or_else(|| "<div class=\"ok\">Automatic backup is healthy: \
+            legal data is being backed up and synced.</div>".into());
+    let sync_status = match s.destination_kind.as_str() {
+        "synced" => "Synced cloud folder: encrypted archives sync to Google Drive / OneDrive / Dropbox continuously. Only ciphertext leaves this machine.",
+        "network" => "Network share: encrypted archives are written to the share on schedule.",
+        _ => "Local / second drive folder: encrypted archives are written there on schedule.",
+    };
+    let detected: String = crate::backup::detect_sync_folders().iter().map(|(label, path)|
+        format!("<li>{}: <code>{}</code></li>", esc(label), esc(&path.display().to_string())))
+        .collect();
+    let detected = if detected.is_empty() {
+        "<p class=\"small\">No Google Drive / OneDrive / Dropbox sync folder \
+         detected on this machine. Install the desktop sync app, or type any \
+         folder path below (second drive or network share).</p>".to_string()
+    } else {
+        format!("<p class=\"small\">Detected synced folders on this machine - \
+            copy one path into Destination:</p><ul>{}</ul>", detected)
+    };
+    let mut rows = String::new();
+    if !s.destination.trim().is_empty() {
+        for snap in crate::backup::list_snapshots(std::path::Path::new(s.destination.trim())) {
+            rows.push_str(&format!(
+                "<tr><td>{}</td><td>{}</td><td>{} bytes</td><td>{} cases</td><td>\
+                 <form method=\"post\" action=\"/backup/verify\" style=\"display:inline\">\
+                 <input type=\"hidden\" name=\"file\" value=\"{}\"><button>Verify now</button></form> \
+                 <form method=\"post\" action=\"/backup/drill\" style=\"display:inline\">\
+                 <input type=\"hidden\" name=\"file\" value=\"{}\"><button>Restore drill</button></form>\
+                 <form method=\"post\" action=\"/backup/restore\">\
+                 <input type=\"hidden\" name=\"file\" value=\"{}\">\
+                 <input name=\"passphrase\" type=\"password\" placeholder=\"Backup passphrase\" required>\
+                 <input name=\"confirm\" placeholder=\"Type RESTORE\" required style=\"width:110px\">\
+                 <button>Restore this snapshot</button></form></td></tr>",
+                esc(&snap.filename), esc(&crate::backup::stamp_of(snap.created_epoch)),
+                snap.size_bytes, snap.counts.get("matters").copied().unwrap_or(0),
+                esc(&snap.filename), esc(&snap.filename), esc(&snap.filename)));
+        }
+    }
+    if rows.is_empty() {
+        rows = "<tr><td colspan=\"5\">No snapshots in the destination yet.</td></tr>".into();
+    }
+    format!("<h1>Backup and sync</h1>{}{}{}\
+        <div class=\"card\"><h2>Status</h2><table>\
+        <tr><th>Automatic backup</th><td>{}</td></tr>\
+        <tr><th>Last backup</th><td>{} ({}){}</td></tr>\
+        <tr><th>Next due</th><td>{} (every {} minutes, and on change)</td></tr>\
+        <tr><th>Destination</th><td>{}</td></tr>\
+        <tr><th>Sync</th><td>{}</td></tr>\
+        <tr><th>Passphrase</th><td>{}</td></tr>\
+        <tr><th>Encryption</th><td>Russian GOST cryptography: Kuznyechik cipher \
+        (GOST R 34.12-2015) with Streebog hashing (GOST R 34.11-2012), verified \
+        against the RFC 7801 / RFC 6986 test vectors, not certified. Encrypted \
+        before it ever reaches Google Drive or any cloud; the passphrase never \
+        leaves the firm.</td></tr></table>\
+        <form method=\"post\" action=\"/backup/run\"><button>Back up now</button></form></div>\
+        <div class=\"card\"><h2>Settings</h2>{}\
+        <form method=\"post\" action=\"/backup/settings\">\
+        <label><input type=\"checkbox\" name=\"enabled\"{}> Automatic backup on</label><br>\
+        <label>Destination folder<br><input name=\"destination\" value=\"{}\" style=\"width:92%\" \
+        placeholder=\"e.g. Google Drive sync folder, second drive, or \\\\server\\share\\hogg-backups\"></label><br>\
+        <label>Kind <select name=\"destination_kind\">\
+        <option value=\"synced\"{}>Synced cloud folder (Google Drive / OneDrive / Dropbox)</option>\
+        <option value=\"local\"{}>Local / second drive</option>\
+        <option value=\"network\"{}>Network share</option></select></label> \
+        <label>Every <input name=\"interval_minutes\" type=\"number\" value=\"{}\" style=\"width:80px\"> minutes</label> \
+        <label>Keep <input name=\"keep_daily\" type=\"number\" value=\"{}\" style=\"width:60px\"> daily</label> \
+        <label>and <input name=\"keep_weekly\" type=\"number\" value=\"{}\" style=\"width:60px\"> weekly</label><br>\
+        <button>Save settings</button></form></div>\
+        <div class=\"card\"><h2>Firm backup passphrase</h2>\
+        <p><b>Losing the passphrase means backups cannot be restored.</b> There is \
+        no recovery key and no back door. Keep it in the firm's password safe, \
+        not only on this computer. It is never stored in the firm file and never \
+        sent anywhere; after a restart an Admin re-enters it here to resume \
+        automatic backup.</p>\
+        <form method=\"post\" action=\"/backup/passphrase\">\
+        <input name=\"passphrase\" type=\"password\" placeholder=\"New passphrase (12+ characters)\" required>\
+        <input name=\"confirm\" type=\"password\" placeholder=\"Confirm passphrase\" required>\
+        <button>Set / change passphrase</button></form>\
+        <form method=\"post\" action=\"/backup/unlock\">\
+        <input name=\"passphrase\" type=\"password\" placeholder=\"Current passphrase\" required>\
+        <button>Unlock automatic backup</button></form></div>\
+        <div class=\"card\"><h2>Snapshots</h2>\
+        <p class=\"small\">Verify checks encryption, hashes and the audit chain. \
+        A restore drill decrypts to scratch and proves counts without touching \
+        live data - run one regularly. Restore verifies fully before overwriting \
+        the live firm file and keeps backup settings so sync continues.</p>\
+        <table><tr><th>Snapshot</th><th>Created</th><th>Size</th><th>Contents</th><th></th></tr>{}</table></div>",
+        if msg.is_empty() { String::new() } else { format!("<div class=\"ok\">{}</div>", esc(msg)) },
+        if err.is_empty() { String::new() } else { format!("<div class=\"err\">{}</div>", esc(err)) },
+        alert,
+        if s.enabled { "ON" } else { "OFF" },
+        esc(&crate::backup::stamp_of(s.last_backup_epoch)), esc(&s.last_status),
+        if s.last_error.is_empty() { String::new() } else { format!(" - {}", esc(&s.last_error)) },
+        if s.next_due_epoch() == 0 { "immediately".into() } else { crate::backup::stamp_of(s.next_due_epoch()) },
+        s.interval_minutes,
+        if s.destination.trim().is_empty() { "not set".into() } else { esc(&s.destination) },
+        sync_status,
+        if s.passphrase_verifier.is_empty() { "not set" }
+        else if unlocked { "set and unlocked (memory only)" }
+        else { "set, locked - re-enter below" },
+        detected,
+        if s.enabled { " checked" } else { "" },
+        esc(&s.destination),
+        if s.destination_kind == "synced" { " selected" } else { "" },
+        if s.destination_kind == "local" { " selected" } else { "" },
+        if s.destination_kind == "network" { " selected" } else { "" },
+        s.interval_minutes, s.keep_daily, s.keep_weekly, rows)
 }

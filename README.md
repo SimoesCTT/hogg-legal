@@ -20,7 +20,7 @@ holder's written instruction.
 One self-contained Rust binary, standard library only, no external
 dependencies, no subscription and no cloud dependency for core use. It runs
 on one firm machine or server and serves the GUI to the team on the local
-network. Data lives in one firm file you own and can back up.
+network. Data lives in one firm file you own, backed up and synced always: automatic encrypted snapshots to a Google Drive / OneDrive / Dropbox synced folder, second drive or network share, using Russian GOST cryptography (Kuznyechik cipher + Streebog hashing). See `docs/BACKUP.md`.
 
 ## Run it
 
@@ -29,6 +29,7 @@ hogg-legal demo                 # seed a demonstration firm (evaluation only)
 hogg-legal serve --open         # start and open the GUI in the browser
 hogg-legal init-admin --name "Your Name" --email you@firm.example --password ...
 hogg-legal check                # verify the firm file and audit chain
+hogg-legal backup-now           # encrypted snapshot now (passphrase via HOGG_LEGAL_BACKUP_PASSPHRASE)
 hogg-legal mcp --as you@firm.example   # AI assistant MCP server
 ```
 
@@ -83,7 +84,18 @@ the data layer, and every view/change/export is in a hash-chained audit log.
 - Templates and document generation from matter data.
 - Client portal: per-client, per-case access to shared non-privileged
   documents, shared notes/messages and billing.
-- Notifications, backup/restore, filtered export, archive/retention.
+- **Backup and sync, always** (`docs/BACKUP.md`) — automatic scheduled +
+  on-change encrypted snapshots of the whole firm file to a synced cloud
+  folder (Google Drive / OneDrive / Dropbox, auto-detected), second drive
+  or network share; daily/weekly retention; integrity verification,
+  restore drills and verified one-click restore; Admin-only,
+  audit-logged, failure alerts on the dashboard. Encryption is Russian
+  GOST cryptography: Kuznyechik (GOST R 34.12-2015) CTR + HMAC-Streebog-256
+  (GOST R 34.11-2012), PBKDF2-HMAC-Streebog-256 passphrase stretching,
+  verified against the RFC 7801 / RFC 6986 test vectors, not certified.
+  Only ciphertext leaves the machine; losing the passphrase means backups
+  cannot be restored.
+- Notifications, filtered export, archive/retention.
   Export and the WIP/profitability reports obey the same rules as the list
   views: portal logins export shared documents, shared notes/messages and
   billing only, and time, disbursements and trust records export only to
@@ -124,3 +136,7 @@ say so plainly.
   AppKit/WinUI shell.
 - Trust functions are ledger records only and never move money. This is
   practice-management software, not legal advice.
+- Backup sync runs through the desktop synced folder; direct Google Drive
+  API/OAuth is a commissioning step needing the firm's Google Cloud OAuth
+  client and consent, not built in and not faked (see `docs/BACKUP.md`).
+  GOST implementation is verified against RFC test vectors, not certified.

@@ -6,6 +6,12 @@
 //!   hogg-legal init-admin --name NAME --email EMAIL --password PASSWORD [--data PATH]
 //!   hogg-legal demo [--data PATH]
 //!   hogg-legal check [--data PATH]
+//!   hogg-legal backup-now [--data PATH]
+//!   hogg-legal backup-verify --file SNAPSHOT.hlgbak [--data PATH]
+//!   hogg-legal backup-drill --file SNAPSHOT.hlgbak [--data PATH]
+//! Backup commands read the firm passphrase from the
+//! HOGG_LEGAL_BACKUP_PASSPHRASE environment variable only, never argv.
+//! Local file access is the authority; actions audit-log as "system".
 use hogg_legal::gui;
 use hogg_legal::model::{seed_demo, Store};
 use std::path::PathBuf;
@@ -91,6 +97,45 @@ fn main() {
                     store.coll("documents").len());
                 Ok(())
             }
+            "backup-now" | "backup-verify" | "backup-drill" => {
+                let passphrase = std::env::var("HOGG_LEGAL_BACKUP_PASSPHRASE")
+                    .map_err(|_| "set HOGG_LEGAL_BACKUP_PASSPHRASE (never pass it on the command line)".to_string())?;
+                let mut store = Store::load(&data)?;
+                if !hogg_legal::backup::check_passphrase(&store, &passphrase) {
+                    return Err("wrong backup passphrase".into());
+                }
+                let result = match command {
+                    "backup-now" => hogg_legal::backup::create_snapshot(
+                        &mut store, "system", &passphrase,
+                        hogg_legal::model::now_epoch())
+                        .map(|info| format!("Backup written: {} ({} bytes)",
+                            info.path.display(), info.size_bytes)),
+                    "backup-verify" => {
+                        let file = arg(&args, "--file").ok_or("--file SNAPSHOT.hlgbak is required")?;
+                        hogg_legal::backup::verify_snapshot(&mut store, "system",
+                            std::path::Path::new(&file), &passphrase)
+                            .map(|h| format!("Verified {} created {} (Russian GOST Kuznyechik + Streebog)",
+                                file, h.field("created")))
+                    }
+                    _ => {
+                        let file = arg(&args, "--file").ok_or("--file SNAPSHOT.hlgbak is required")?;
+                        // Drill needs an Admin actor; use the first Admin login.
+                        let admin = store.coll("users").iter()
+                            .find(|u| u.field("role") == "Admin")
+                            .map(|u| u.field("id").to_string())
+                            .ok_or("no Admin login in firm file")?;
+                        hogg_legal::backup::restore_drill(&mut store, &admin,
+                            std::path::Path::new(&file), &passphrase)
+                            .map(|r| format!("Restore drill passed: {} ({} cases, audit {} entries)",
+                                r.field("file"),
+                                r.get("counts").map(|c| c.field_i64("matters")).unwrap_or(0),
+                                r.field_i64("audit_entries")))
+                    }
+                };
+                store.save(&data)?;
+                println!("{}", result?);
+                Ok(())
+            }
             "mcp" => {
                 let email = arg(&args, "--as").ok_or("--as EMAIL is required (the login the AI acts as)")?;
                 hogg_legal::ai::run_mcp(&data, &email)
@@ -101,7 +146,7 @@ fn main() {
                 Ok(())
             }
             other => Err(format!(
-                "unknown command '{}'. Use serve, init-admin, demo, check, mcp or version.", other)),
+                "unknown command '{}'. Use serve, init-admin, demo, check, backup-now, backup-verify, backup-drill, mcp or version.", other)),
         }
     })();
     if let Err(e) = result {

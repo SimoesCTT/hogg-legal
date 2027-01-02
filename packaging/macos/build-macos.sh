@@ -12,7 +12,7 @@ cargo build --release --target aarch64-apple-darwin
 cargo build --release --target x86_64-apple-darwin
 
 APP="dist/Hogg Legal.app"
-rm -rf "$APP" dist/HoggLegal-1.0.1-macos.dmg
+rm -rf "$APP" dist/HoggLegal-1.0.2-macos.dmg
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create \
   target/aarch64-apple-darwin/release/hogg-legal \
@@ -38,15 +38,15 @@ else
 fi
 
 hdiutil create -volname "Hogg Legal" -srcfolder "$APP" -ov -format UDZO \
-  dist/HoggLegal-1.0.1-macos.dmg
+  dist/HoggLegal-1.0.2-macos.dmg
 
 if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ]; then
-  xcrun notarytool submit dist/HoggLegal-1.0.1-macos.dmg \
+  xcrun notarytool submit dist/HoggLegal-1.0.2-macos.dmg \
     --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
     --password "$APPLE_APP_PASSWORD" --wait
-  xcrun stapler staple dist/HoggLegal-1.0.1-macos.dmg
+  xcrun stapler staple dist/HoggLegal-1.0.2-macos.dmg
   echo "Notarised and stapled."
 else
   echo "WARNING: not notarised. Set APPLE_ID/APPLE_TEAM_ID/APPLE_APP_PASSWORD."
 fi
-echo "Built dist/HoggLegal-1.0.1-macos.dmg"
+echo "Built dist/HoggLegal-1.0.2-macos.dmg"
