@@ -2,13 +2,13 @@
 ; Copyright (c) 2027 Mathew Hogg. All rights reserved.
 [Setup]
 AppName=Hogg Legal
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=Mathew Hogg
 AppCopyright=Copyright (c) 2027 Mathew Hogg. All rights reserved.
 DefaultDirName={autopf}\Hogg Legal
 DefaultGroupName=Hogg Legal
 OutputDir=..\..\dist
-OutputBaseFilename=HoggLegal-1.0.0-setup
+OutputBaseFilename=HoggLegal-1.0.1-setup
 Compression=lzma
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible

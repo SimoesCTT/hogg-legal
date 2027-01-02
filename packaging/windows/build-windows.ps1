@@ -25,13 +25,13 @@ if ($env:WINDOWS_SIGNING_CERT) {
 }
 
 Compress-Archive -Force -Path dist\windows\* `
-    -DestinationPath dist\HoggLegal-1.0.0-windows.zip
+    -DestinationPath dist\HoggLegal-1.0.1-windows.zip
 
 $iscc = Get-Command iscc -ErrorAction SilentlyContinue
 if ($iscc) {
     iscc packaging\windows\hogg-legal.iss
-    Write-Host "Built dist\HoggLegal-1.0.0-setup.exe"
+    Write-Host "Built dist\HoggLegal-1.0.1-setup.exe"
 } else {
     Write-Host "Inno Setup not found; zip only. Install Inno Setup for the installer."
 }
-Write-Host "Built dist\HoggLegal-1.0.0-windows.zip"
+Write-Host "Built dist\HoggLegal-1.0.1-windows.zip"

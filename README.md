@@ -5,9 +5,10 @@ macOS and Windows. Email management is the centrepiece; an AI assistant
 interface (MCP + local API) is built in under the same access rules.
 
 **Copyright (c) 2027 Mathew Hogg. All rights reserved.** Proprietary
-software; see `LICENSE`. This source is private and must not be published,
-pushed to a public repository, listed in stores, or offered publicly
-without the copyright holder's written instruction.
+software; see `LICENSE`. The source repository is public for inspection
+only; that grants no licence to use, copy or redistribute the software.
+It must not be listed in stores or offered publicly without the copyright
+holder's written instruction.
 
 One self-contained Rust binary, standard library only, no external
 dependencies, no subscription and no cloud dependency for core use. It runs
@@ -76,6 +77,10 @@ the data layer, and every view/change/export is in a hash-chained audit log.
 - Client portal: per-client, per-case access to shared non-privileged
   documents, shared notes/messages and billing.
 - Notifications, backup/restore, filtered export, archive/retention.
+  Export and the WIP/profitability reports obey the same rules as the list
+  views: portal logins export shared documents, shared notes/messages and
+  billing only, and time, disbursements and trust records export only to
+  staff logins holding the billing flag on that case.
 
 ## Build from source
 
@@ -96,8 +101,7 @@ Windows package (zip + Inno Setup installer), on Windows:
 .\packaging\windows\build-windows.ps1
 ```
 
-Private CI for both platforms is in `.github/workflows/build.yml` (keep the
-repository private). Apple signing/notarisation and Windows Authenticode
+CI for both platforms is in `.github/workflows/build.yml`. Apple signing/notarisation and Windows Authenticode
 signing run only when the signing secrets are configured; unsigned builds
 say so plainly.
 

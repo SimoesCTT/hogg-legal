@@ -239,6 +239,9 @@ impl Store {
         let e = email.trim().to_lowercase();
         self.coll("users").into_iter().find(|u| u.field("email").to_lowercase() == e)
     }
+    pub fn is_client(&self, actor: &str) -> bool {
+        self.user(actor).map(|u| u.field("role") == "Client").unwrap_or(false)
+    }
     pub fn is_admin(&self, actor: &str) -> bool {
         self.user(actor).map(|u| u.field("role") == "Admin" && u.field_bool("active")).unwrap_or(false)
     }
@@ -507,6 +510,7 @@ impl Store {
         Ok(id)
     }
     pub fn visible_contacts(&self, actor: &str) -> Vec<Json> {
+        if self.is_client(actor) { return vec![]; }
         self.coll("contacts").into_iter().filter(|c| {
             c.field("created_by") == actor
                 || (!c.field("matter_id").is_empty() && self.can(actor, c.field("matter_id"), Action::View))
@@ -733,6 +737,7 @@ impl Store {
         Ok(id)
     }
     pub fn list_events(&self, actor: &str, matter_id: &str) -> Result<Vec<Json>, String> {
+        if self.is_client(actor) { return Err("case not found or access not granted".into()); }
         self.require(actor, matter_id, Action::View)?;
         let mut rows: Vec<Json> = self.coll("events").into_iter()
             .filter(|e| e.field("matter_id") == matter_id).collect();
@@ -740,6 +745,7 @@ impl Store {
         Ok(rows)
     }
     pub fn upcoming_events(&self, actor: &str, from_date: &str, days: i64) -> Vec<Json> {
+        if self.is_client(actor) { return vec![]; }
         let until = add_days(from_date, days);
         let mut rows: Vec<Json> = self.coll("events").into_iter()
             .filter(|e| !e.field_bool("done")
@@ -791,10 +797,12 @@ impl Store {
         Ok(())
     }
     pub fn list_tasks(&self, actor: &str, matter_id: &str) -> Result<Vec<Json>, String> {
+        if self.is_client(actor) { return Err("case not found or access not granted".into()); }
         self.require(actor, matter_id, Action::View)?;
         Ok(self.coll("tasks").into_iter().filter(|t| t.field("matter_id") == matter_id).collect())
     }
     pub fn my_tasks(&self, actor: &str) -> Vec<Json> {
+        if self.is_client(actor) { return vec![]; }
         self.coll("tasks").into_iter()
             .filter(|t| t.field("assignee") == actor && !t.field_bool("done")
                 && self.can(actor, t.field("matter_id"), Action::View))
@@ -821,6 +829,7 @@ impl Store {
         Ok(id)
     }
     pub fn list_time(&self, actor: &str, matter_id: &str) -> Result<Vec<Json>, String> {
+        if self.is_client(actor) { return Err("case not found or access not granted".into()); }
         self.require(actor, matter_id, Action::View)?;
         Ok(self.coll("time_entries").into_iter()
             .filter(|t| t.field("matter_id") == matter_id).collect())
@@ -839,6 +848,7 @@ impl Store {
         Ok(id)
     }
     pub fn list_disbursements(&self, actor: &str, matter_id: &str) -> Result<Vec<Json>, String> {
+        if self.is_client(actor) { return Err("case not found or access not granted".into()); }
         self.require(actor, matter_id, Action::View)?;
         Ok(self.coll("disbursements").into_iter()
             .filter(|d| d.field("matter_id") == matter_id).collect())
@@ -1062,7 +1072,9 @@ impl Store {
 
     // ---------- reports (access-filtered) ----------
     pub fn report_wip(&self, actor: &str) -> Vec<Json> {
-        self.visible_matters(actor).into_iter().map(|m| {
+        if self.is_client(actor) { return vec![]; }
+        self.visible_matters(actor).into_iter()
+            .filter(|m| self.can(actor, m.field("id"), Action::Billing)).map(|m| {
             let unbilled: i64 = self.coll("time_entries").iter()
                 .filter(|t| t.field("matter_id") == m.field("id") && t.field_bool("billable")
                     && t.field("invoice_id").is_empty())
@@ -1111,7 +1123,9 @@ impl Store {
         }).collect()
     }
     pub fn report_profitability(&self, actor: &str) -> Vec<Json> {
-        self.visible_matters(actor).into_iter().map(|m| {
+        if self.is_client(actor) { return vec![]; }
+        self.visible_matters(actor).into_iter()
+            .filter(|m| self.can(actor, m.field("id"), Action::Billing)).map(|m| {
             let billed: i64 = self.coll("invoices").iter()
                 .filter(|i| i.field("matter_id") == m.field("id"))
                 .map(|i| i.field_i64("subtotal_cents")).sum();
@@ -1168,11 +1182,23 @@ impl Store {
         out.insert("firm".into(), self.firm());
         out.insert("matters".into(), Json::Arr(self.visible_matters(actor)));
         out.insert("clients".into(), Json::Arr(self.visible_clients(actor)));
+        // Export obeys the same per-collection rules as the list views:
+        // portal logins get shared documents, shared notes/messages and
+        // billing only; time, disbursements and trust records need the
+        // billing flag on a staff login; invoices/payments need Billing.
+        let client = self.is_client(actor);
         for coll in ["documents", "notes", "events", "tasks", "time_entries",
                      "invoices", "disbursements", "trust_entries", "payments"] {
             let rows: Vec<Json> = self.coll(coll).into_iter()
                 .filter(|r| matter_ids.contains(&r.field("matter_id").to_string()))
-                .filter(|r| coll != "documents" || self.document_visible(actor, r))
+                .filter(|r| match coll {
+                    "documents" => self.document_visible(actor, r),
+                    "notes" => !client || r.field_bool("shared"),
+                    "events" | "tasks" => !client,
+                    "time_entries" | "disbursements" | "trust_entries" =>
+                        !client && self.can(actor, r.field("matter_id"), Action::Billing),
+                    _ => self.can(actor, r.field("matter_id"), Action::Billing),
+                })
                 .collect();
             out.insert(coll.into(), Json::Arr(rows));
         }

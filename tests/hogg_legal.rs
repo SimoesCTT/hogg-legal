@@ -388,3 +388,68 @@ fn demo_seed_and_persistence_round_trip() {
     assert!(loaded.verify_audit().unwrap() > 10);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn export_and_reports_obey_billing_and_portal_scope() {
+    let mut f = firm();
+    // Internal material on the granted case.
+    f.store.add_note(&f.lawyer, &f.matter, "note", "Strategy", "internal strategy", false).unwrap();
+    f.store.add_note(&f.lawyer, &f.matter, "message", "Update", "shared update", true).unwrap();
+    f.store.add_event(&f.lawyer, &f.matter, "Mention", "hearing", "2027-02-01", "09:30", "Court 1", 3).unwrap();
+    f.store.add_task(&f.partner, &f.matter, "Brief counsel", &f.lawyer, "2027-02-02", "").unwrap();
+    f.store.create_contact(&f.partner, "Expert Witness", "Experts Pty Ltd", "expert",
+        "expert@example.com", "", &f.matter).unwrap();
+    f.store.add_time(&f.lawyer, &f.matter, "2027-01-02", 60, "Drafting", true, 0).unwrap();
+    f.store.add_disbursement(&f.lawyer, &f.matter, "2027-01-02", "Filing fee", 50000).unwrap();
+    let invoice = f.store.create_invoice(&f.partner, &f.matter, "2027-02-15").unwrap();
+    f.store.add_payment(&f.accounts, &invoice, 10000, "bank", "2027-01-03").unwrap();
+    f.store.trust_entry(&f.accounts, &f.matter, "deposit", 200000, "2027-01-02",
+        "TRUST-9", "money on account").unwrap();
+    // Fresh unbilled work so WIP is non-zero.
+    f.store.add_time(&f.lawyer, &f.matter, "2027-01-04", 30, "More drafting", true, 0).unwrap();
+
+    let count = |export: &Json, coll: &str| export.get(coll).unwrap().as_arr().len();
+
+    // Portal: shared notes and billing only. No internal note, events,
+    // tasks, time, disbursements, trust records or firm contacts.
+    let portal = f.store.export_for_user(&f.portal);
+    assert_eq!(count(&portal, "notes"), 1);
+    assert!(!portal.to_string_pretty().contains("internal strategy"));
+    assert_eq!(count(&portal, "events"), 0);
+    assert_eq!(count(&portal, "tasks"), 0);
+    assert_eq!(count(&portal, "time_entries"), 0);
+    assert_eq!(count(&portal, "disbursements"), 0);
+    assert_eq!(count(&portal, "trust_entries"), 0);
+    assert_eq!(count(&portal, "invoices"), 1);
+    assert_eq!(count(&portal, "payments"), 1);
+    assert!(f.store.list_events(&f.portal, &f.matter).is_err());
+    assert!(f.store.list_tasks(&f.portal, &f.matter).is_err());
+    assert!(f.store.list_time(&f.portal, &f.matter).is_err());
+    assert!(f.store.list_disbursements(&f.portal, &f.matter).is_err());
+    assert!(f.store.upcoming_events(&f.portal, "2027-01-01", 60).is_empty());
+    assert!(f.store.my_tasks(&f.portal).is_empty());
+    assert!(f.store.visible_contacts(&f.portal).is_empty());
+    assert!(f.store.report_wip(&f.portal).is_empty());
+    assert!(f.store.report_profitability(&f.portal).is_empty());
+
+    // Edit-but-no-billing staff (lawyer): case material yes, money no.
+    let lawyer = f.store.export_for_user(&f.lawyer);
+    assert_eq!(count(&lawyer, "notes"), 2);
+    assert_eq!(count(&lawyer, "events"), 1);
+    assert_eq!(count(&lawyer, "time_entries"), 0);
+    assert_eq!(count(&lawyer, "disbursements"), 0);
+    assert_eq!(count(&lawyer, "trust_entries"), 0);
+    assert_eq!(count(&lawyer, "invoices"), 0);
+    assert_eq!(count(&lawyer, "payments"), 0);
+    assert!(f.store.report_wip(&f.lawyer).is_empty());
+    assert!(f.store.report_profitability(&f.lawyer).is_empty());
+
+    // Billing-flagged staff (accounts) and the managing partner see the money.
+    let accounts = f.store.export_for_user(&f.accounts);
+    assert_eq!(count(&accounts, "invoices"), 1);
+    assert_eq!(count(&accounts, "trust_entries"), 1);
+    assert_eq!(f.store.report_wip(&f.partner).len(), 1);
+    assert_eq!(f.store.report_profitability(&f.partner).len(), 2); // both cases the partner manages
+    assert_eq!(f.store.dashboard(&f.lawyer).field_i64("wip_cents"), 0);
+    assert!(f.store.dashboard(&f.partner).field_i64("wip_cents") > 0);
+}
