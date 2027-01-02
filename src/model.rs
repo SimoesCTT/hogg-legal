@@ -113,7 +113,7 @@ impl Store {
             ("currency", Json::s("AUD")),
             ("tax_label", Json::s("GST")),
             ("tax_bps", Json::n(1000)),
-            ("copyright", Json::s("Copyright (c) 2027 Mathew Hogg. All rights reserved.")),
+            ("copyright", Json::s("Copyright (c) 2027 Matthew Hogg. All rights reserved.")),
             ("ai_enabled", Json::Bool(true)),
             ("ai_local_only", Json::Bool(true)),
         ]));

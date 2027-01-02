@@ -1,5 +1,5 @@
 # CI: builds macOS (universal) and Windows packages.
-# Hogg Legal is proprietary (copyright Mathew Hogg); the public repository
+# Hogg Legal is proprietary (copyright Matthew Hogg); the public repository
 # grants no licence to use, copy or redistribute the software.
 name: Build Hogg Legal
 

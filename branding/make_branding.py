@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Hogg Legal branding renderer. Deep navy + gold, column-and-scales mark.
-Copyright (c) 2027 Mathew Hogg. All rights reserved."""
+Copyright (c) 2027 Matthew Hogg. All rights reserved."""
 from PIL import Image, ImageDraw, ImageFont
 import os
 

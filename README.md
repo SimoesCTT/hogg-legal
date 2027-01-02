@@ -11,7 +11,7 @@ interface (MCP + local API) is built in under the same access rules.
 https://simoesctt.github.io/hogg-legal/beta.html — access is granted case
 by case, dummy matters only, never real client data.
 
-**Copyright (c) 2027 Mathew Hogg. All rights reserved.** Proprietary
+**Copyright (c) 2027 Matthew Hogg. All rights reserved.** Proprietary
 software; see `LICENSE`. The source repository is public for inspection
 only; that grants no licence to use, copy or redistribute the software.
 It must not be listed in stores or offered publicly without the copyright

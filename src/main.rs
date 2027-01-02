@@ -1,5 +1,5 @@
 //! Hogg Legal — proprietary law firm practice management.
-//! Copyright (c) 2027 Mathew Hogg. All rights reserved.
+//! Copyright (c) 2027 Matthew Hogg. All rights reserved.
 //!
 //! Usage:
 //!   hogg-legal [serve] [--port 8090] [--bind 127.0.0.1] [--data PATH] [--open]
@@ -97,7 +97,7 @@ fn main() {
             }
             "version" | "--version" | "-V" => {
                 println!("Hogg Legal {}", env!("CARGO_PKG_VERSION"));
-                println!("Copyright (c) 2027 Mathew Hogg. All rights reserved.");
+                println!("Copyright (c) 2027 Matthew Hogg. All rights reserved.");
                 Ok(())
             }
             other => Err(format!(

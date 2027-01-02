@@ -20,7 +20,7 @@ pub fn serve(path: PathBuf, bind: &str, port: u16) -> Result<(), String> {
     let app = Arc::new(Mutex::new(App { store, path, sessions: HashMap::new() }));
     let listener = TcpListener::bind((bind, port)).map_err(|e| e.to_string())?;
     println!("Hogg Legal running at http://{}:{}/  (Ctrl-C to stop)", bind, port);
-    println!("Copyright (c) 2027 Mathew Hogg. All rights reserved.");
+    println!("Copyright (c) 2027 Matthew Hogg. All rights reserved.");
     for stream in listener.incoming() {
         match stream {
             Ok(s) => {
@@ -172,7 +172,7 @@ fn page(title: &str, user: Option<&Json>, body: &str) -> String {
         <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
         <title>{} - Hogg Legal</title><style>{}</style></head><body>\
         <header><b>Hogg Legal</b>{}</header><main>{}</main>\
-        <footer>Hogg Legal. Copyright (c) 2027 Mathew Hogg. All rights reserved. \
+        <footer>Hogg Legal. Copyright (c) 2027 Matthew Hogg. All rights reserved. \
         Practice-management and record-keeping software; not legal advice. \
         Trust functions are ledger records only and do not move money.</footer></body></html>",
         esc(title), CSS, nav, body)

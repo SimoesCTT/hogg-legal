@@ -1,10 +1,10 @@
 ; Hogg Legal Windows installer (Inno Setup)
-; Copyright (c) 2027 Mathew Hogg. All rights reserved.
+; Copyright (c) 2027 Matthew Hogg. All rights reserved.
 [Setup]
 AppName=Hogg Legal
 AppVersion=1.0.1
-AppPublisher=Mathew Hogg
-AppCopyright=Copyright (c) 2027 Mathew Hogg. All rights reserved.
+AppPublisher=Matthew Hogg
+AppCopyright=Copyright (c) 2027 Matthew Hogg. All rights reserved.
 DefaultDirName={autopf}\Hogg Legal
 DefaultGroupName=Hogg Legal
 OutputDir=..\..\dist
