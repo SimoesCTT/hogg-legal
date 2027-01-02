@@ -225,13 +225,13 @@ fn handle(mut stream: TcpStream, app: Arc<Mutex<App>>) -> Result<(), String> {
             Ok(uid) => {
                 let token = random_token();
                 app.sessions.insert(token.clone(), (uid, now_epoch() + 8 * 3600));
-                let _ = app.store.save(&app.path.clone());
+                { let p2 = app.path.clone(); let _ = app.store.save(&p2); }
                 redirect(&mut stream, "/",
                     &format!("Set-Cookie: hogg_session={}; HttpOnly; SameSite=Strict; Path=/\r\n", token));
                 Ok(())
             }
             Err(e) => {
-                let _ = app.store.save(&app.path.clone());
+                { let p2 = app.path.clone(); let _ = app.store.save(&p2); }
                 respond(&mut stream, "401 Unauthorized", "text/html",
                     &page("Login", None, &login_body(Some(&e))), "");
                 Ok(())
@@ -298,8 +298,23 @@ fn handle(mut stream: TcpStream, app: Arc<Mutex<App>>) -> Result<(), String> {
                     &f("status"), &f("limitation_date")).map(|_| format!("/matter?id={}", f("id"))),
                 "/matter/archive" => s.archive_matter(&uid, &f("id"), &f("retention_until"))
                     .map(|_| format!("/matter?id={}", f("id"))),
-                "/grant" => s.grant_access(&uid, &f("user_id"), &f("matter_id"), &f("level"),
-                    f("billing") == "on").map(|_| format!("/matter?id={}", f("matter_id"))),
+                "/grant" => s.grant_access_with_reason(&uid, &f("user_id"),
+                    &f("matter_id"), &f("level"), f("billing") == "on",
+                    &f("reason"), &f("approver"))
+                    .map(|_| format!("/matter?id={}", f("matter_id"))),
+                "/break-glass" => s.break_glass_grant(&uid, &f("matter_id"),
+                    &f("level"), &f("reason"))
+                    .map(|_| format!("/matter?id={}", f("matter_id"))),
+                "/hold/place" => s.place_legal_hold(&uid, &f("matter_id"),
+                    &f("email_id"), &f("reason")).map(|_| "/admin".into()),
+                "/hold/release" => s.release_legal_hold(&uid, &f("hold_id"),
+                    &f("reason")).map(|_| "/admin".into()),
+                "/trust/bank" => s.record_bank_balance(&uid,
+                    parse_money(&f("bank_balance")), &f("date"), &f("note"))
+                    .map(|_| "/reports".into()),
+                "/trust/reverse" => s.reverse_trust_entry(&uid,
+                    &f("entry_id"), &f("reason"))
+                    .map(|_| format!("/matter?id={}", f("matter_id"))),
                 "/revoke" => s.revoke_access(&uid, &f("user_id"), &f("matter_id"))
                     .map(|_| format!("/matter?id={}", f("matter_id"))),
                 "/wall" => s.set_wall(&uid, &f("user_id"), &f("matter_id"), &f("reason"))
@@ -435,9 +450,33 @@ fn handle(mut stream: TcpStream, app: Arc<Mutex<App>>) -> Result<(), String> {
                 }
             };
         }
+        "/trust-reconciliation" | "/regulator-export" | "/audit-checkpoint" => {
+            let result = match req.path.as_str() {
+                "/trust-reconciliation" => app.store.trust_reconciliation(&uid),
+                "/regulator-export" => app.store.regulator_export(&uid),
+                _ => app.store.audit_checkpoint(&uid),
+            };
+            return match result {
+                Ok(data) => {
+                    let path = app.path.clone();
+                    let _ = app.store.save(&path);
+                    respond(&mut stream, "200 OK", "application/json",
+                        &data.to_string_pretty(),
+                        "Content-Disposition: attachment; filename=\"hogg-legal-export.json\"\r\n");
+                    Ok(())
+                }
+                Err(e) => {
+                    respond(&mut stream, "403 Forbidden", "text/html",
+                        &page("Export", Some(&user),
+                            &format!("<div class=\"err\">{}</div>", esc(&e))), "");
+                    Ok(())
+                }
+            };
+        }
         "/ediscovery" => {
-            return match app.store.ediscovery_export(&uid, &q("matter_id"),
-                q("include_privileged") == "yes") {
+            return match app.store.ediscovery_export_full(&uid, &q("matter_id"),
+                q("include_privileged") == "yes", &q("reason"), &q("custodian"),
+                &q("date_from"), &q("date_to"), &q("query")) {
                 Ok(data) => {
                     let path = app.path.clone();
                     let _ = app.store.save(&path);
@@ -607,12 +646,17 @@ fn matter_page(store: &mut Store, uid: &str, id: &str, currency: &str) -> String
             <input type=\"hidden\" name=\"matter_id\" value=\"{}\">\
             <select name=\"user_id\">{}</select>\
             <select name=\"level\"><option>view</option><option>edit</option><option>manage</option></select>\
-            <label><input type=\"checkbox\" name=\"billing\"> billing</label> <button>Grant</button></form>\
+            <label><input type=\"checkbox\" name=\"billing\"> billing</label>\
+            <input name=\"reason\" placeholder=\"Reason (recorded)\">\
+            <select name=\"approver\"><option value=\"\">Second approver (self-grants only)</option>{}</select>\
+            <button>Grant</button></form>\
+            <p class=\"small\">Nobody grants themselves case access without a second approver. Admin break-glass is on the Admin page, reason mandatory and audit-logged.</p>\
             <h3>Ethical wall</h3><form method=\"post\" action=\"/wall\">\
             <input type=\"hidden\" name=\"matter_id\" value=\"{}\">\
             <select name=\"user_id\">{}</select><input name=\"reason\" placeholder=\"Reason\">\
             <button>Wall off</button></form></div>",
             rows, esc(id), options(&directory, "id", "name"),
+            options(&directory, "id", "name"),
             esc(id), options(&directory, "id", "name")));
     }
 
@@ -1029,8 +1073,11 @@ fn admin_page(store: &Store, uid: &str, user: &Json) -> String {
     let audit_ok = store.verify_audit().map(|n| format!("{} entries, chain intact", n))
         .unwrap_or_else(|e| e);
     format!("<h1>Firm admin</h1>\
-        <div class=\"card\"><h2>Logins</h2><p class=\"small\">Admin manages logins and grants. \
-        Admin does not gain case content without a case grant.</p>\
+        <div class=\"card\"><h2>Logins</h2><p class=\"small\">Admin manages logins, grants and whole-firm backup/restore. \
+        The application gives Admin no case content without a case grant, and Admin cannot self-grant \
+        without a second approver or the audited break-glass below. Honestly stated: an Admin who holds \
+        the firm or backup passphrase can decrypt the whole firm file outside the application, so passphrase \
+        custody is a firm decision, and every backup, restore and grant change is audit-logged.</p>\
         <table><tr><th>Name</th><th>Email</th><th>Role</th><th>Last login</th><th></th></tr>{}</table>\
         <h3>Invite / create login</h3><form method=\"post\" action=\"/user/create\">\
         <input name=\"name\" placeholder=\"Full name\" required><input name=\"email\" placeholder=\"Email\" required>\
@@ -1046,7 +1093,16 @@ fn admin_page(store: &Store, uid: &str, user: &Json) -> String {
         <button>Save</button></form>\
         <p class=\"small\">Audit chain: {}</p>\
         <p><a href=\"/backup\">Backup and sync settings</a> - automatic encrypted backups (Russian GOST: Kuznyechik + Streebog) to a synced folder, second drive or network share.</p>\
-        <p class=\"small\">Emergency only: <a href=\"/backup/download\">download unencrypted firm file (JSON)</a> - contains password hashes and all legal data in plaintext; never put this in a synced folder.</p></div>",
+        <p class=\"small\">Emergency only: <a href=\"/backup/download\">download unencrypted firm file (JSON)</a> - contains password hashes and all legal data in plaintext; never put this in a synced folder.</p>\
+        <p><a href=\"/trust-reconciliation\">Trust three-way reconciliation (JSON)</a> | \
+        <a href=\"/regulator-export\">Regulator/bar export with hash manifest (JSON)</a> | \
+        <a href=\"/audit-checkpoint\">External audit checkpoint (JSON)</a></p>\
+        <h3>Break-glass case access (Admin, audited)</h3>\
+        <form method=\"post\" action=\"break-glass\"><input name=\"matter_id\" placeholder=\"Case ID e.g. mat-1\" required>\
+        <select name=\"level\"><option>view</option><option>edit</option><option>manage</option></select>\
+        <input name=\"reason\" placeholder=\"Reason (mandatory, recorded)\" required size=\"40\">\
+        <button>Break glass</button></form>\
+        <p class=\"small\">Break-glass notifies every other Admin/Partner and is audit-logged. It never overrides an ethical wall.</p></div>",
         rows,
         ROLES.iter().map(|r| format!("<option>{}</option>", r)).collect::<String>(),
         options(&clients, "id", "name"),
@@ -1327,6 +1383,11 @@ fn backup_action(app: &mut App, uid: &str, path: &str,
         Ok(PathBuf::from(settings.destination.trim()).join(base))
     };
     match path {
+        "/backup/local-copy" => {
+            crate::backup::configure_local_copy(&mut app.store, uid,
+                &f("local_copy_destination"))?;
+            Ok("Independent local snapshot copy destination saved.".into())
+        }
         "/backup/settings" => {
             crate::backup::configure(&mut app.store, uid, f("enabled") == "on",
                 f("interval_minutes").parse().unwrap_or(60), &f("destination"),
@@ -1479,7 +1540,13 @@ fn backup_page(store: &Store, user: &Json, unlocked: bool, msg: &str, err: &str)
         <label>Every <input name=\"interval_minutes\" type=\"number\" value=\"{}\" style=\"width:80px\"> minutes</label> \
         <label>Keep <input name=\"keep_daily\" type=\"number\" value=\"{}\" style=\"width:60px\"> daily</label> \
         <label>and <input name=\"keep_weekly\" type=\"number\" value=\"{}\" style=\"width:60px\"> weekly</label><br>\
-        <button>Save settings</button></form></div>\
+        <button>Save settings</button></form>\
+        <form method=\"post\" action=\"/backup/local-copy\">\
+        <label>Independent local snapshot copy (outside any synced folder)<br>\
+        <input name=\"local_copy_destination\" value=\"{}\" style=\"width:92%\" \
+        placeholder=\"e.g. second drive folder; blank = off\"></label><br>\
+        <button>Save local copy destination</button></form>\
+        <p class=\"small\">A synced folder can mangle, truncate or conflict a snapshot; the independent local copy cannot be touched by a sync client. Archives are verified against their manifest sidecar before restore.</p>{}</div>\
         <div class=\"card\"><h2>Firm backup passphrase</h2>\
         <p><b>Losing the passphrase means backups cannot be restored.</b> There is \
         no recovery key and no back door. Keep it in the firm's password safe, \
@@ -1518,5 +1585,16 @@ fn backup_page(store: &Store, user: &Json, unlocked: bool, msg: &str, err: &str)
         if s.destination_kind == "synced" { " selected" } else { "" },
         if s.destination_kind == "local" { " selected" } else { "" },
         if s.destination_kind == "network" { " selected" } else { "" },
-        s.interval_minutes, s.keep_daily, s.keep_weekly, rows)
+        s.interval_minutes, s.keep_daily, s.keep_weekly,
+        esc(&s.local_copy_destination),
+        {
+            let conflicts = if s.destination.trim().is_empty() { vec![] }
+                else { crate::backup::sync_conflicts(
+                    std::path::Path::new(s.destination.trim())) };
+            if conflicts.is_empty() { String::new() } else {
+                format!("<div class=\"err\">Sync conflict files in the backup folder need attention: {}</div>",
+                    esc(&conflicts.join(", ")))
+            }
+        },
+        rows)
 }

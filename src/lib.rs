@@ -8,3 +8,4 @@ pub mod model;
 pub mod sha256;
 pub mod gost;
 pub mod backup;
+pub mod security;

@@ -116,6 +116,10 @@ pub struct BackupSettings {
     pub last_error: String,
     pub last_snapshot: String,
     pub last_content_hash: String,
+    /// Independent local snapshot copy outside any synced folder, so a
+    /// sync client mangling/truncating/deleting the synced copy cannot
+    /// take the only backup with it.
+    pub local_copy_destination: String,
 }
 
 impl Default for BackupSettings {
@@ -133,6 +137,7 @@ impl Default for BackupSettings {
             last_error: String::new(),
             last_snapshot: String::new(),
             last_content_hash: String::new(),
+            local_copy_destination: String::new(),
         }
     }
 }
@@ -159,6 +164,7 @@ impl BackupSettings {
             s.last_error = v.field("last_error").to_string();
             s.last_snapshot = v.field("last_snapshot").to_string();
             s.last_content_hash = v.field("last_content_hash").to_string();
+            s.local_copy_destination = v.field("local_copy_destination").to_string();
         }
         s
     }
@@ -176,6 +182,7 @@ impl BackupSettings {
             ("last_error", Json::s(&self.last_error)),
             ("last_snapshot", Json::s(&self.last_snapshot)),
             ("last_content_hash", Json::s(&self.last_content_hash)),
+            ("local_copy_destination", Json::s(&self.local_copy_destination)),
         ]));
     }
     pub fn configured(&self) -> bool {
@@ -296,6 +303,23 @@ pub fn configure(store: &mut Store, actor: &str, enabled: bool, interval_minutes
         &format!("enabled={} every {}m to {} ({}) keep {} daily / {} weekly",
             enabled, interval_minutes, destination, destination_kind,
             keep_daily, keep_weekly));
+    Ok(())
+}
+
+/// Set (or clear) the independent local snapshot copy destination.
+pub fn configure_local_copy(store: &mut Store, actor: &str, destination: &str)
+    -> Result<(), String> {
+    store.require_admin(actor)?;
+    let mut settings = BackupSettings::from_store(store);
+    if !destination.trim().is_empty()
+        && destination.trim() == settings.destination.trim() {
+        return Err("the independent local copy must be a different folder                     from the main (synced) destination".into());
+    }
+    settings.local_copy_destination = destination.trim().to_string();
+    settings.save_to(store);
+    store.audit(actor, "backup.configure_local_copy", "",
+        &format!("independent local copy: {}",
+            if destination.trim().is_empty() { "(off)" } else { destination.trim() }));
     Ok(())
 }
 
@@ -458,6 +482,9 @@ pub fn decrypt_archive(bytes: &[u8], passphrase: &str) -> Result<(Store, Json), 
         return Err("backup verification failed: wrong passphrase or the \
             archive has been altered".into());
     }
+    if header.field_i64("plaintext_bytes") as usize != body.len() - header_end {
+        return Err("backup archive is truncated or has extra data                     (length does not match the authenticated header)".into());
+    }
     let mut plaintext = body[header_end..].to_vec();
     let mut nonce = [0u8; 16];
     nonce.copy_from_slice(&nonce_bytes);
@@ -466,12 +493,19 @@ pub fn decrypt_archive(bytes: &[u8], passphrase: &str) -> Result<(Store, Json), 
         return Err("backup integrity check failed: plaintext hash mismatch".into());
     }
     let root = Json::parse(&String::from_utf8_lossy(&plaintext))?;
-    for c in COLLECTIONS {
-        if root.get(c).is_none() {
-            return Err(format!("backup is missing collection {}", c));
+    // Older backups may predate newer collections; fill them empty
+    // rather than refusing a good archive.
+    let store = Store::from_root(root);
+    if let Some(Json::Obj(expected)) = header.get("counts") {
+        for (coll, n) in expected {
+            if let Json::Num(n) = n {
+                if store.coll(coll).len() as i64 != *n as i64 {
+                    return Err(format!(
+                        "backup manifest does not reconcile: {} count mismatch", coll));
+                }
+            }
         }
     }
-    let store = Store { root };
     store.verify_audit()
         .map_err(|e| format!("backup audit chain does not verify: {}", e))?;
     Ok((store, header))
@@ -568,6 +602,21 @@ fn create_snapshot_inner(store: &Store, passphrase: &str, now: i64,
     std::fs::write(&sidecar, manifest.to_string_pretty())
         .map_err(|e| format!("backup written but manifest sidecar failed in {}: {}",
             dir.display(), e))?;
+    // Independent local copy outside the synced folder.
+    if !settings.local_copy_destination.trim().is_empty() {
+        let local = PathBuf::from(settings.local_copy_destination.trim());
+        std::fs::create_dir_all(&local).map_err(|e| format!(
+            "backup written to {} but independent local copy folder {}              cannot be created: {}", dir.display(), local.display(), e))?;
+        let local_tmp = local.join(format!(".{}.tmp", filename));
+        std::fs::write(&local_tmp, &archive).map_err(|e| format!(
+            "independent local backup copy failed in {}: {}", local.display(), e))?;
+        std::fs::rename(&local_tmp, local.join(&filename)).map_err(|e| format!(
+            "independent local backup copy failed in {}: {}", local.display(), e))?;
+        std::fs::write(local.join(format!("{}.manifest.json", filename)),
+            manifest.to_string_pretty()).map_err(|e| format!(
+            "independent local backup manifest failed in {}: {}",
+            local.display(), e))?;
+    }
     Ok(SnapshotInfo {
         path, filename, created_epoch: now,
         size_bytes: archive.len() as u64,
@@ -655,9 +704,50 @@ pub fn prune_snapshots(dir: &Path, keep_daily: i64, keep_weekly: i64)
     Ok(removed)
 }
 
+/// Detect sync-client conflict copies in a backup folder. A conflicted
+/// replica is not a backup; these files need human attention.
+pub fn sync_conflicts(dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let lower = name.to_lowercase();
+            if lower.contains("conflict") || lower.contains("conflicted")
+                || lower.contains("(copy") || lower.ends_with(".tmp") {
+                out.push(name);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// If a manifest sidecar sits beside the archive, the archive bytes must
+/// match its recorded size and Streebog-256 hash. This catches a sync
+/// client truncating, mangling or half-syncing the archive before any
+/// restore is attempted. No sidecar: the archive MAC still protects it.
+pub fn verify_sidecar(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let sidecar = PathBuf::from(format!("{}.manifest.json", path.display()));
+    if !sidecar.exists() { return Ok(()); }
+    let text = std::fs::read_to_string(&sidecar)
+        .map_err(|e| format!("cannot read backup manifest {}: {}",
+            sidecar.display(), e))?;
+    let manifest = Json::parse(&text)?;
+    if manifest.field_i64("size_bytes") as usize != bytes.len() {
+        return Err("backup archive size does not match its manifest                     sidecar: the synced copy may be truncated or                     half-synced. Use the independent local copy.".into());
+    }
+    let hash = hex(&crate::gost::streebog256(bytes));
+    if hash != manifest.field("archive_streebog256") {
+        return Err("backup archive hash does not match its manifest                     sidecar: the synced copy may have been mangled by a                     sync client. Use the independent local copy.".into());
+    }
+    Ok(())
+}
+
 fn read_snapshot(path: &Path) -> Result<Vec<u8>, String> {
-    std::fs::read(path)
-        .map_err(|e| format!("cannot read backup {}: {}", path.display(), e))
+    let bytes = std::fs::read(path)
+        .map_err(|e| format!("cannot read backup {}: {}", path.display(), e))?;
+    verify_sidecar(path, &bytes)?;
+    Ok(bytes)
 }
 
 /// Verify a snapshot end-to-end (MAC, hash, collections, audit chain)
@@ -732,15 +822,20 @@ pub fn restore_snapshot(store: &mut Store, actor: &str, path: &Path, passphrase:
     settings.last_status = "ok".into();
     settings.last_error = String::new();
     settings.save_to(&mut restored);
+    let live = store.clone();
+    let (holds, walls) = restored.reapply_holds_and_walls(&live);
+    restored.at_rest_passphrase = live.at_rest_passphrase.clone();
+    restored.disk_hash = live.disk_hash.clone();
+    restored.disk_path = live.disk_path.clone();
     let counts = manifest_counts(&restored);
     *store = restored;
     store.audit(actor, "backup.restore", "",
-        &format!("restored from {} created {} ({} cases, {} documents)",
+        &format!("restored from {} created {} ({} cases, {} documents;                   {} legal hold(s) and {} ethical wall(s) re-applied)",
             path.file_name().map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default(),
             header.field("created"),
             counts.get("matters").copied().unwrap_or(0),
-            counts.get("documents").copied().unwrap_or(0)));
+            counts.get("documents").copied().unwrap_or(0), holds, walls));
     Ok(header)
 }
 

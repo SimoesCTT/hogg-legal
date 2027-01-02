@@ -74,6 +74,15 @@ impl Store {
             return Err("email already imported (same Message-ID)".into());
         }
         let thread = self.thread_for(subject, in_reply_to);
+        // Privilege, confidentiality and legal hold propagate through a
+        // thread: a reply in a privileged/held thread is born privileged
+        // and held, and cannot be un-flagged by ordinary flag edits.
+        let thread_privileged = self.coll("emails").iter()
+            .any(|e| e.field("thread_id") == thread && e.field_bool("privileged"));
+        let thread_confidential = self.coll("emails").iter()
+            .any(|e| e.field("thread_id") == thread && e.field_bool("confidential"));
+        let thread_held = self.coll("emails").iter()
+            .any(|e| e.field("thread_id") == thread && self.email_on_hold(e));
         let atts: Vec<Json> = attachments.iter().map(|(name, content)| Json::obj(vec![
             ("filename", Json::s(name)), ("content", Json::s(content)),
             ("document_id", Json::s("")),
@@ -86,8 +95,10 @@ impl Store {
             ("message_id", Json::s(message_id)), ("in_reply_to", Json::s(in_reply_to)),
             ("thread_id", Json::s(&thread)), ("matter_id", Json::s("")),
             ("status", Json::s("inbox")), ("read", Json::Bool(direction == "out")),
-            ("privileged", Json::Bool(false)), ("confidential", Json::Bool(false)),
-            ("legal_hold", Json::Bool(false)), ("attachments", Json::Arr(atts)),
+            ("privileged", Json::Bool(thread_privileged)),
+            ("privileged_inherited", Json::Bool(thread_privileged)),
+            ("confidential", Json::Bool(thread_confidential)),
+            ("legal_hold", Json::Bool(thread_held)), ("attachments", Json::Arr(atts)),
             ("owner", Json::s(actor)), ("send_at", Json::s("")), ("delivery", Json::s("")),
         ]);
         let id = self.insert_pub("emails", "eml", rec);
@@ -156,6 +167,12 @@ impl Store {
         rows
     }
     pub fn search_email(&mut self, actor: &str, query: &str, include_privileged: bool) -> Vec<Json> {
+        self.search_email_with_reason(actor, query, include_privileged, "")
+    }
+    /// Email search; grant filtering happens before any hit is produced.
+    /// Including privileged mail is audit-logged with actor and reason.
+    pub fn search_email_with_reason(&mut self, actor: &str, query: &str,
+                                    include_privileged: bool, reason: &str) -> Vec<Json> {
         let needle = query.trim().to_lowercase();
         if needle.len() < 2 { return vec![]; }
         let hits: Vec<Json> = self.coll("emails").into_iter()
@@ -169,7 +186,10 @@ impl Store {
                         .unwrap_or_default()).to_lowercase();
                 hay.contains(&needle)
             }).collect();
-        self.audit(actor, "email.search", "", &format!("{} -> {} hits", query, hits.len()));
+        self.audit(actor, "email.search", "",
+            &format!("{} -> {} hits, privileged {} reason: {}", query, hits.len(),
+                include_privileged,
+                if reason.trim().is_empty() { "-" } else { reason.trim() }));
         hits
     }
 
@@ -242,9 +262,9 @@ impl Store {
             return Err("email not found or access not granted".into());
         }
         self.require(actor, matter_id, Action::Edit)?;
-        if email.field_bool("legal_hold") && !email.field("matter_id").is_empty()
+        if self.email_on_hold(&email) && !email.field("matter_id").is_empty()
             && email.field("matter_id") != matter_id {
-            return Err("email is on legal hold and cannot be re-filed".into());
+            return Err("email is on legal hold and cannot be re-filed or                         moved by any login, including Admin".into());
         }
         self.update_pub("emails", email_id, vec![
             ("matter_id", Json::s(matter_id)), ("status", Json::s("filed"))])?;
@@ -262,6 +282,12 @@ impl Store {
                         "email-attachment", email.field_bool("privileged"), false,
                         att.field("content"))?,
                 };
+                if email.field_bool("privileged") {
+                    // Attachment documents inherit privilege, never shared.
+                    let _ = self.update_pub("documents", &doc_id, vec![
+                        ("privileged", Json::Bool(true)),
+                        ("shared", Json::Bool(false))]);
+                }
                 let mut a = att.clone();
                 a.set("document_id", Json::s(&doc_id));
                 new_atts.push(a);
@@ -279,14 +305,50 @@ impl Store {
         if !self.email_visible(actor, &email) {
             return Err("email not found or access not granted".into());
         }
-        if email.field_bool("legal_hold") && !legal_hold && !self.is_admin(actor) {
-            return Err("only firm Admin can release a legal hold".into());
+        if email.field_bool("privileged_inherited") && !privileged {
+            return Err("privilege was inherited from this thread and cannot                         be removed by a flag edit".into());
+        }
+        if self.email_on_hold(&email) && !legal_hold {
+            return Err("email is on legal hold; only firm Admin can release                         it, with a recorded reason (release_legal_hold)".into());
+        }
+        if self.email_on_hold(&email)
+            && (privileged != email.field_bool("privileged")
+                || confidential != email.field_bool("confidential")) {
+            return Err("email is on legal hold and cannot be edited by any                         login, including Admin".into());
         }
         self.update_pub("emails", email_id, vec![
             ("privileged", Json::Bool(privileged)),
             ("confidential", Json::Bool(confidential)),
             ("legal_hold", Json::Bool(legal_hold)),
         ])?;
+        if privileged {
+            // Privilege propagates to the whole thread and to attachment
+            // documents; portal sharing is forced off.
+            let thread = email.field("thread_id").to_string();
+            let ids: Vec<String> = self.coll("emails").iter()
+                .filter(|e| e.field("thread_id") == thread && e.field("id") != email_id)
+                .map(|e| e.field("id").to_string()).collect();
+            for id in ids {
+                let _ = self.update_pub("emails", &id, vec![
+                    ("privileged", Json::Bool(true)),
+                    ("privileged_inherited", Json::Bool(true))]);
+            }
+            if let Some(atts) = email.get("attachments") {
+                for att in atts.as_arr() {
+                    if !att.field("document_id").is_empty() {
+                        let _ = self.update_pub("documents", att.field("document_id"),
+                            vec![("privileged", Json::Bool(true)),
+                                 ("shared", Json::Bool(false))]);
+                    }
+                }
+            }
+        }
+        if legal_hold && !email.field_bool("legal_hold") {
+            // Immutable hold record, re-applied after any restore.
+            let matter_id = email.field("matter_id").to_string();
+            let _ = self.place_legal_hold(actor, &matter_id, email_id,
+                "legal hold set from email flags");
+        }
         self.audit(actor, "email.flags", email.field("matter_id"),
             &format!("privileged {} confidential {} hold {}", privileged, confidential, legal_hold));
         Ok(())
@@ -296,9 +358,7 @@ impl Store {
         if !self.email_visible(actor, &email) {
             return Err("email not found or access not granted".into());
         }
-        if email.field_bool("legal_hold") {
-            return Err("email is on legal hold and cannot be deleted".into());
-        }
+        self.require_not_held_email(&email)?;
         let matter_id = email.field("matter_id").to_string();
         if !matter_id.is_empty() { self.require(actor, &matter_id, Action::Manage)?; }
         self.remove_pub("emails", email_id);
@@ -323,6 +383,11 @@ impl Store {
         let full_body = if signature.is_empty() { body.to_string() }
             else { format!("{}\n\n--\n{}", body, signature) };
         let thread = self.thread_for(subject, in_reply_to);
+        // Replies/forwards in a privileged or held thread inherit both.
+        let inherited_privileged = self.coll("emails").iter()
+            .any(|e| e.field("thread_id") == thread && e.field_bool("privileged"));
+        let inherited_hold = self.coll("emails").iter()
+            .any(|e| e.field("thread_id") == thread && self.email_on_hold(e));
         let status = if send_at.is_empty() { "draft" } else { "scheduled" };
         let rec = Json::obj(vec![
             ("mailbox_id", Json::s(mailbox_id)), ("direction", Json::s("out")),
@@ -333,8 +398,11 @@ impl Store {
                 &format!("{}{}", subject, now_epoch()))[..16]))),
             ("in_reply_to", Json::s(in_reply_to)), ("thread_id", Json::s(&thread)),
             ("matter_id", Json::s(matter_id)), ("status", Json::s(status)),
-            ("read", Json::Bool(true)), ("privileged", Json::Bool(false)),
-            ("confidential", Json::Bool(false)), ("legal_hold", Json::Bool(false)),
+            ("read", Json::Bool(true)),
+            ("privileged", Json::Bool(inherited_privileged)),
+            ("privileged_inherited", Json::Bool(inherited_privileged)),
+            ("confidential", Json::Bool(inherited_privileged)),
+            ("legal_hold", Json::Bool(inherited_hold)),
             ("attachments", Json::Arr(vec![])), ("owner", Json::s(actor)),
             ("send_at", Json::s(send_at)), ("delivery", Json::s("")),
         ]);
@@ -358,6 +426,11 @@ impl Store {
         }
         if !matches!(email.field("status"), "draft" | "scheduled") {
             return Err("only a draft or scheduled email can be sent".into());
+        }
+        // Access is re-checked at send time: a grant revoked or a wall
+        // set after drafting stops the send.
+        if !email.field("matter_id").is_empty() {
+            self.require(actor, email.field("matter_id"), Action::Edit)?;
         }
         let mailbox = self.find("mailboxes", email.field("mailbox_id"))
             .ok_or("mailbox not found")?;
@@ -421,39 +494,96 @@ impl Store {
     /// listed by metadata only unless explicitly included by a case manager.
     pub fn ediscovery_export(&mut self, actor: &str, matter_id: &str,
                              include_privileged: bool) -> Result<Json, String> {
+        self.ediscovery_export_full(actor, matter_id, include_privileged,
+            if include_privileged { "explicit include (legacy call)" } else { "" },
+            "", "", "", "")
+    }
+    /// Defensible e-discovery export: manifest with per-message hashes,
+    /// query, custodian, date range and inclusion/exclusion counts;
+    /// hold- and privilege-aware; privileged bodies and subjects withheld
+    /// unless a case manager explicitly includes them with a recorded
+    /// reason; the export itself is audit-logged and the manifest
+    /// reconciles to the source messages.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ediscovery_export_full(&mut self, actor: &str, matter_id: &str,
+                             include_privileged: bool, reason: &str,
+                             custodian: &str, date_from: &str, date_to: &str,
+                             query: &str) -> Result<Json, String> {
         let matter = self.require(actor, matter_id, Action::View)?;
-        if include_privileged && !self.can(actor, matter_id, Action::Manage) {
-            return Err("including privileged email needs case manage access".into());
+        if include_privileged {
+            if !self.can(actor, matter_id, Action::Manage) {
+                return Err("including privileged email needs case manage access".into());
+            }
+            if reason.trim().len() < 4 {
+                return Err("including privileged email needs a recorded reason".into());
+            }
         }
-        let emails = self.matter_emails(actor, matter_id)?;
+        let all = self.matter_emails(actor, matter_id)?;
+        let needle = query.trim().to_lowercase();
+        let emails: Vec<Json> = all.iter().cloned().filter(|e| {
+            (date_from.is_empty() || e.field("date") >= date_from)
+            && (date_to.is_empty() || e.field("date") <= date_to)
+            && (needle.is_empty() || format!("{} {} {} {}",
+                    e.field("from"), e.field("to"), e.field("subject"),
+                    e.field("body")).to_lowercase().contains(&needle))
+        }).collect();
         let mut index = Vec::new();
         let mut messages = Vec::new();
+        let mut withheld = 0i64;
+        let mut held = 0i64;
         for e in &emails {
+            let privileged = e.field_bool("privileged");
+            let on_hold = self.email_on_hold(e);
+            if on_hold { held += 1; }
+            let eml = format!(
+                "From: {}\nTo: {}\nCc: {}\nSubject: {}\nDate: {}\nMessage-ID: {}\n\n{}",
+                e.field("from"), e.field("to"), e.field("cc"), e.field("subject"),
+                e.field("date"), e.field("message_id"), e.field("body"));
             index.push(Json::obj(vec![
                 ("id", Json::s(e.field("id"))), ("date", Json::s(e.field("date"))),
                 ("from", Json::s(e.field("from"))), ("to", Json::s(e.field("to"))),
-                ("subject", Json::s(e.field("subject"))),
-                ("privileged", Json::Bool(e.field_bool("privileged"))),
-                ("legal_hold", Json::Bool(e.field_bool("legal_hold"))),
-                ("sha256", Json::s(&crate::sha256::hash_hex(e.field("body")))),
+                ("subject", Json::s(if privileged && !include_privileged {
+                    "[privileged - subject withheld]"
+                } else { e.field("subject") })),
+                ("privileged", Json::Bool(privileged)),
+                ("legal_hold", Json::Bool(on_hold)),
+                ("withheld", Json::Bool(privileged && !include_privileged)),
+                ("sha256", Json::s(&crate::sha256::hash_hex(&eml))),
+                ("streebog256", Json::s(&crate::security::bytes_hash(eml.as_bytes()))),
             ]));
-            if e.field_bool("privileged") && !include_privileged {
+            if privileged && !include_privileged {
+                withheld += 1;
                 messages.push(Json::s(&format!(
-                    "PRIVILEGED - WITHHELD\nSubject: {}\nDate: {}\n", e.field("subject"), e.field("date"))));
+                    "PRIVILEGED - WITHHELD\nDate: {}\n", e.field("date"))));
             } else {
-                messages.push(Json::s(&format!(
-                    "From: {}\nTo: {}\nCc: {}\nSubject: {}\nDate: {}\nMessage-ID: {}\n\n{}",
-                    e.field("from"), e.field("to"), e.field("cc"), e.field("subject"),
-                    e.field("date"), e.field("message_id"), e.field("body"))));
+                messages.push(Json::s(&eml));
             }
         }
+        let manifest = Json::obj(vec![
+            ("query", Json::s(query)),
+            ("custodian", Json::s(if custodian.trim().is_empty() {
+                matter.field("responsible") } else { custodian.trim() })),
+            ("date_from", Json::s(date_from)), ("date_to", Json::s(date_to)),
+            ("source_count", Json::n(all.len() as i64)),
+            ("included_count", Json::n(emails.len() as i64)),
+            ("excluded_by_criteria", Json::n((all.len() - emails.len()) as i64)),
+            ("withheld_privileged", Json::n(withheld)),
+            ("on_legal_hold", Json::n(held)),
+            ("include_privileged", Json::Bool(include_privileged)),
+            ("privilege_reason", Json::s(reason.trim())),
+            ("index_streebog256", Json::s(&crate::security::bytes_hash(
+                Json::Arr(index.clone()).to_string_pretty().as_bytes()))),
+        ]);
         self.audit(actor, "email.ediscovery_export", matter_id,
-            &format!("{} messages, privileged {}", emails.len(), include_privileged));
+            &format!("{} of {} messages, withheld privileged {}, held {},                       privileged included {} reason: {}",
+                emails.len(), all.len(), withheld, held, include_privileged,
+                if reason.trim().is_empty() { "-" } else { reason.trim() }));
         Ok(Json::obj(vec![
             ("matter_number", Json::s(matter.field("number"))),
             ("matter_title", Json::s(matter.field("title"))),
             ("exported_by", Json::s(actor)), ("exported_at", Json::s(&today())),
             ("count", Json::n(emails.len() as i64)),
+            ("manifest", manifest),
             ("index", Json::Arr(index)), ("messages", Json::Arr(messages)),
         ]))
     }

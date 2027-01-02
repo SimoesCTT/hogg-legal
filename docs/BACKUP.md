@@ -1,6 +1,6 @@
 # Hogg Legal — Backup and sync
 
-Legal data must be backed up and synced always. Hogg Legal 1.0.2 backs
+Legal data must be backed up and synced always. Hogg Legal 1.0.3 backs
 up the whole firm file automatically — on a schedule (hourly by
 default) and whenever the data changes — to a destination the firm
 chooses:
@@ -23,9 +23,30 @@ CTR mode with Streebog hashing (GOST R 34.11-2012, 256-bit)**:
 - separate labelled encryption and MAC subkeys;
 - Kuznyechik-CTR with a fresh random 128-bit nonce per archive;
 - encrypt-then-MAC: HMAC-Streebog-256 over header and ciphertext;
-- plaintext Streebog-256 hash and a collection-counts manifest in the
-  authenticated header; a `.manifest.json` sidecar beside each archive
-  records its Streebog-256 archive hash, size and counts.
+- plaintext Streebog-256 hash and collection counts in the authenticated
+  header; a `.manifest.json` sidecar beside each archive records its
+  Streebog-256 archive hash, size and counts.
+
+The full byte-level format is published in `docs/BACKUP-FORMAT.md`
+(magic `HLGBK1`, big-endian header length, header JSON, labelled subkeys,
+encrypt-then-MAC) so a firm or an independent reviewer can verify or
+decrypt an archive without trusting this program.
+
+**Truncation and conflict detection.** The sidecar's recorded size and
+archive hash are checked before verify, drill or restore: a truncated,
+partially synced or altered archive fails that check and is refused, as
+is an archive whose sidecar disagrees with its authenticated header. If
+a sync service produces a conflicting copy (same snapshot name, different
+hash), neither copy is silently overwritten or trusted; the conflict is
+surfaced and the firm chooses, with the hash deciding which copy is the
+one the sidecar attests.
+
+**Independent local snapshot.** As well as the synced/second-drive
+destination, 1.0.3 keeps an independent local snapshot copy on the firm
+machine, so a synced-folder deletion, sync conflict or cloud account
+problem is not the firm's only copy. It is encrypted with the same backup
+passphrase; it protects against sync accidents, not against loss of the
+machine — that is what the off-machine destination is for.
 
 The Kuznyechik and Streebog implementations are in `src/gost.rs`,
 written in Rust from RFC 7801 and RFC 6986 and verified against the
@@ -34,20 +55,33 @@ software implementation; it is **not certified GOST compliance**, and
 no such claim is made.
 
 Only ciphertext ever leaves the machine. A synced folder therefore
-syncs ciphertext, never plaintext legal data. The passphrase is never
-stored in the firm file (only a salted verifier), never sent anywhere,
-and is held in memory only after an Admin unlocks it.
+syncs ciphertext, never plaintext legal data. The backup passphrase is
+never stored in the firm file (only a salted verifier), never sent
+anywhere, and is held in memory only after an Admin unlocks it.
 
-**Losing the passphrase means the backups cannot be restored.** There
-is no recovery key and no back door. Keep the passphrase in the firm's
-password safe, not only on the backup computer.
+**Two separate passphrases.** Since 1.0.3 the live firm file is itself
+GOST-encrypted at rest and unlocked at startup with
+`HOGG_LEGAL_FIRM_PASSPHRASE` (a plaintext file from an earlier version is
+migrated; a wrong passphrase is refused). That firm passphrase is
+separate from the backup passphrase and the two should be different
+values, escrowed separately, so one compromised passphrase does not open
+both the live file and every backup.
+
+**Losing a passphrase means what it protects cannot be restored.** There
+is no recovery key and no back door. Keep both passphrases in the firm's
+password safe, not only on the backup computer. See `docs/SECURITY.md`
+for key-custody and escrow advice.
 
 ## Setup (Admin only)
 
 1. Log in as firm Admin and open **Backup** in the top navigation.
    Backup covers the whole firm file, so it is Admin-only and
-   audit-logged; it does not give Admin case content, and ethical
-   walls and per-case grants are unchanged.
+   audit-logged. Stated exactly: Admin administers backup and restore of
+   the whole firm, and whoever holds the backup passphrase can decrypt a
+   whole-firm archive outside the app. Inside the app Admin still gets
+   no case content without a grant, cannot self-grant without a second
+   approver (single-admin firms: audited break-glass with a reason), and
+   ethical walls and per-case grants are unchanged.
 2. Set the firm backup passphrase (12+ characters) and confirm it.
    This also unlocks automatic backup.
 3. Choose the destination: copy a detected Google Drive / OneDrive /
@@ -74,10 +108,13 @@ dashboard warns until then.
   never been drilled is a hope, not a backup.
 - **Restore** verifies fully before overwriting the live firm file,
   requires the passphrase plus typing `RESTORE`, and keeps the current
-  backup destination/passphrase settings so sync never stops.
+  backup destination/passphrase settings so sync never stops. Legal
+  holds in force are re-applied after restore, so restoring an older
+  snapshot cannot quietly drop a hold.
 
-Wrong passphrase or any tampering with header, ciphertext or MAC tag
-is refused before anything is touched.
+Wrong passphrase, a truncated or conflicting archive (sidecar size/hash
+mismatch), or any tampering with header, ciphertext or MAC tag is
+refused before anything is touched.
 
 ## Command line
 

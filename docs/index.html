@@ -149,11 +149,13 @@ footer a:hover{text-decoration:underline}
   per-case access grants and ethical walls enforced in the data layer,
   deny by default.</p>
   <p class="sub">One self-contained Rust binary. No subscription. No cloud
-  dependency for core use. Your firm file, on your machine — backed up and synced always, encrypted with Russian GOST cryptography.</p>
+  dependency for core use. Your firm file, on your machine — GOST-encrypted
+  at rest, backed up and synced always, encrypted with Russian GOST
+  cryptography. Version 1.0.3.</p>
   <a class="btn" href="#beta">Join the beta</a>
   <a class="btn ghost" href="#what">See what it does</a>
   <div class="strip">
-    <div><b>Deny by default</b><span>No login sees a case it has not been granted — Admin included.</span></div>
+    <div><b>Deny by default</b><span>No login sees a case it has not been granted — Admin included. The firm file itself is GOST-encrypted at rest.</span></div>
     <div><b>Ethical walls</b><span>Walls override grants, in search, reports, exports and email alike.</span></div>
     <div><b>Audit chain</b><span>Every view, change and export written to a hash-chained log.</span></div>
     <div><b>Your firm file</b><span>Self-hosted and offline-capable. No subscription, no cloud lock-in.</span></div>
@@ -176,7 +178,9 @@ footer a:hover{text-decoration:underline}
       versioned matter documents. Send, reply and forward from the matter
       with templates and signatures; drafts and scheduled send; deadline
       and hearing extraction for human confirmation; privilege and
-      confidentiality flags, legal hold, and e-discovery export.</p></div>
+      confidentiality flags, legal hold, and hold- and privilege-aware
+      e-discovery export with a hash manifest recording query, custodian,
+      date range and inclusion/exclusion counts.</p></div>
     <div class="card"><span class="num">II.</span><h3>Matters &amp; clients</h3>
       <p>Clients, contacts and conflict checks with names-only results.
       Matters carry parties, opposing parties, court, jurisdiction,
@@ -191,9 +195,10 @@ footer a:hover{text-decoration:underline}
       with reminders, plus tasks and workflow checklists for the team.</p></div>
     <div class="card"><span class="num">V.</span><h3>Billing &amp; trust records</h3>
       <p>Time recording, disbursements, invoicing with tax and payments
-      received. Trust and client-money ledger records with balance checks
-      and strict audit — record-keeping only; Hogg Legal never moves
-      money. Reports cover WIP, aged debtors, deadlines, workload and
+      received. Trust and client-money ledger records with three-way
+      reconciliation, trial balance, reversing entries, a hash-manifest
+      regulator export and strict audit — record-keeping only; Hogg Legal
+      never moves money. Reports cover WIP, aged debtors, deadlines, workload and
       matter profitability.</p></div>
     <div class="card"><span class="num">VI.</span><h3>Client portal</h3>
       <p>Per-client, per-case access to shared non-privileged documents,
@@ -212,18 +217,35 @@ footer a:hover{text-decoration:underline}
       admin and accounts staff, and client-portal users each have their own
       login. A login only sees and can act on cases it has been granted —
       view, edit or manage, with a separate billing flag. <strong>Deny by
-      default:</strong> no role bypasses case content, including firm Admin.
-      Ethical walls override grants.</p>
+      default:</strong> ethical walls override grants.</p>
+      <p><strong>What Admin can and cannot do, stated exactly.</strong> Firm
+      Admin administers users, grants, backup and restore of the whole firm,
+      and whoever holds the firm and backup passphrases can restore and
+      decrypt the whole firm file outside the app — that is inherent to
+      holding the keys, and we do not pretend otherwise. Inside the app,
+      Admin is given no case content without a grant, cannot grant
+      themselves a case without a second approver, and in a single-admin
+      firm the only route is an audited break-glass grant with a recorded
+      reason.</p>
       <p>Search, reports, exports, notifications, email and the AI interface
-      all enforce the same grants in the data layer, and every view, change
-      and export is written to a hash-chained audit log.</p>
+      all enforce the same grants in the data layer — filtering before
+      counts and snippets, so an ungranted case leaks neither content nor
+      existence — and every view, change and export is written to a
+      hash-chained audit log, with an external checkpoint export.</p>
+      <p>Privilege propagates through threads, replies, forwards,
+      attachments and exports and is blocked from the client portal;
+      including it anywhere it is normally withheld is explicit and audited
+      with a reason. Legal holds are immutable while in force — no delete,
+      move or edit, Admin included — and are re-applied after a restore.</p>
     </div>
     <div class="panel" id="ai">
       <p class="eyebrow">Assistance, Governed</p>
       <h2>AI assistant, under the same rules</h2>
       <p>An AI assistant interface (MCP server plus local API) is built in,
-      scoped to each login's grants and walls. Privileged material is
-      excluded unless explicitly included. Everything the assistant does is
+      scoped to each login's grants and walls, filtered before counts and
+      snippets; the MCP server refuses ungranted cases outright.
+      Privileged material is excluded unless explicitly included with a
+      recorded, audited reason. Everything the assistant does is
       audit-logged, and <strong>a human must approve</strong> before anything
       is sent, filed, deleted, billed or changed in trust records. The firm
       can disable the assistant entirely or keep it local-only.</p>
@@ -274,7 +296,11 @@ footer a:hover{text-decoration:underline}
     RFC 6986 test vectors. The cloud only ever holds ciphertext. Your
     firm backup passphrase never leaves the firm, is never stored in the
     firm file, and losing it means the backups cannot be restored —
-    there is no recovery key and no back door, stated plainly.</p>
+    there is no recovery key and no back door, stated plainly. The live
+    firm file is itself GOST-encrypted at rest in 1.0.3, unlocked at
+    startup with a <strong>separate</strong> firm passphrase; a wrong
+    passphrase is refused, and a plaintext file from an earlier version
+    is migrated to encrypted form.</p>
   </div>
   <div class="grid">
     <div class="card"><span class="num">I.</span><h3>Automatic, on schedule and on change</h3>
@@ -293,8 +319,11 @@ footer a:hover{text-decoration:underline}
       <p>Any snapshot can be verified end to end, and a restore drill
       decrypts it to scratch and proves the counts and audit chain
       without touching live data. A real restore verifies fully before
-      it overwrites anything, and keeps the backup settings so sync
-      never stops. Backup is Admin-only and audit-logged.</p></div>
+      it overwrites anything, keeps the backup settings so sync never
+      stops, and re-applies legal holds. The archive format is published,
+      a sidecar manifest detects truncated or conflicting synced copies,
+      and an independent local snapshot copy is kept apart from the
+      synced folder. Backup is Admin-only and audit-logged.</p></div>
   </div>
 </section>
 
@@ -317,7 +346,7 @@ footer a:hover{text-decoration:underline}
   <div class="panel">
     <p class="eyebrow">Beta Programme</p>
     <h2>Beta testing — for law firms &amp; legal teams</h2>
-    <p>Hogg Legal is in active development (version 1.0.2, improving
+    <p>Hogg Legal is in active development (version 1.0.3, improving
     daily) and beta access is open to law firms and legal teams who want
     to test it on dummy matters and tell us what a real practice demands.
     It is proprietary software: beta access is granted case by case, and
@@ -352,7 +381,8 @@ footer a:hover{text-decoration:underline}
     <ul class="check">
       <li>Logins: create partner, lawyer, paralegal, admin and portal logins; confirm each sees only its grants.</li>
       <li>Ethical walls: wall a login off a matter it was granted; confirm search, reports, exports and email all respect the wall.</li>
-      <li>Admin limits: confirm firm Admin cannot open case content without a grant.</li>
+      <li>Admin limits: confirm firm Admin cannot open case content without a grant, cannot self-grant without a second approver, and that break-glass demands a reason and is audited.</li>
+      <li>Encrypted at rest: start with a wrong firm passphrase and confirm refusal; confirm a plaintext firm file migrates to encrypted form.</li>
       <li>Email: file dummy mail to matters, check threading, search, attachments into documents, send/reply from the matter.</li>
       <li>Privilege &amp; hold: flag privileged mail, place a legal hold, run an e-discovery export and check exclusions.</li>
     </ul>
@@ -376,11 +406,15 @@ footer a:hover{text-decoration:underline}
   </div>
   <div class="two-col">
   <ul class="plain">
-    <li>No signed or notarised installer yet; beta builds may trigger
+    <li>No signed or notarised builds yet; beta builds may trigger
       macOS Gatekeeper or Windows SmartScreen warnings.</li>
-    <li>Live Microsoft 365 / Google Workspace mailbox connection needs the
-      firm's mail relay or gateway and a real mailbox to commission. The
-      email workflows are built; live commissioning is still ahead.</li>
+    <li>No third-party security review or penetration test has been done.
+      The GOST cryptography is verified against RFC test vectors; it is
+      not certified and not independently audited.</li>
+    <li>Live Microsoft 365 / Google Workspace mailbox connection is not
+      yet commissioned against a real tenant; it needs the firm's mail
+      relay or gateway and a real mailbox. A dummy IMAP/SMTP harness
+      proves the protocol paths in tests only.</li>
     <li>Documents are stored as text content in the firm file; very large
       document sets belong in the firm's document store with Hogg Legal
       holding the index.</li>

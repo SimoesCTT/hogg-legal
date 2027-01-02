@@ -67,26 +67,22 @@ pub fn call_tool(store: &mut Store, actor: &str, name: &str, args: &Json) -> Res
     if !user.field_bool("active") { return Err("AI login is deactivated".into()); }
     if user.field("role") == "Client" { return Err("AI interface is staff only".into()); }
     let include_privileged = arg_bool(args, "include_privileged");
+    if include_privileged && arg(args, "privilege_reason").trim().len() < 4 {
+        return Err("including privileged material needs a recorded                     privilege_reason".into());
+    }
     let result = match name {
         "list_matters" => Ok(Json::Arr(store.visible_matters(actor).into_iter().map(|m| {
             Json::obj(vec![("id", Json::s(m.field("id"))), ("number", Json::s(m.field("number"))),
                 ("title", Json::s(m.field("title"))), ("status", Json::s(m.field("status"))),
                 ("practice_area", Json::s(m.field("practice_area")))])
         }).collect())),
-        "search" => {
-            let mut hits = store.search(actor, arg(args, "query"));
-            if !include_privileged {
-                hits.retain(|h| {
-                    if h.field("kind") == "document" {
-                        store.find("documents", h.field("document_id"))
-                            .map(|d| !d.field_bool("privileged")).unwrap_or(false)
-                    } else { true }
-                });
-            }
-            Ok(Json::Arr(hits))
-        }
+        // Grant filtering inside the search itself, before any hit or
+        // count exists: ungranted/walled cases contribute nothing.
+        "search" => Ok(Json::Arr(
+            store.search_filtered(actor, arg(args, "query"), include_privileged))),
         "search_email" => Ok(Json::Arr(
-            store.search_email(actor, arg(args, "query"), include_privileged)
+            store.search_email_with_reason(actor, arg(args, "query"),
+                include_privileged, arg(args, "privilege_reason"))
                 .into_iter().map(|e| email_summary(&e)).collect())),
         "get_matter" | "summarise_case" => summarise_case(store, actor, arg(args, "matter_id"), include_privileged),
         "summarise_thread" => {
@@ -98,7 +94,7 @@ pub fn call_tool(store: &mut Store, actor: &str, name: &str, args: &Json) -> Res
                     e.field("date"), e.field("from"), e.field("to"),
                     e.field("subject"), first_line(e.field("body")))).collect();
             Ok(Json::obj(vec![("thread_id", Json::s(arg(args, "thread_id"))),
-                ("messages", Json::n(emails.len() as i64)),
+                ("messages", Json::n(lines.len() as i64)),
                 ("summary", Json::s(&lines.join("\n")))]))
         }
         "chronology" => chronology(store, actor, arg(args, "matter_id"), include_privileged),
@@ -122,7 +118,11 @@ pub fn call_tool(store: &mut Store, actor: &str, name: &str, args: &Json) -> Res
     };
     let matter_id = arg(args, "matter_id").to_string();
     store.audit(actor, &format!("ai.{}", name), &matter_id,
-        if result.is_ok() { "ok" } else { "denied/error" });
+        &format!("{} privileged {} reason: {}",
+            if result.is_ok() { "ok" } else { "denied/error" },
+            include_privileged,
+            if arg(args, "privilege_reason").trim().is_empty() { "-" }
+            else { arg(args, "privilege_reason").trim() }));
     result
 }
 
@@ -171,12 +171,12 @@ fn summarise_case(store: &Store, actor: &str, matter_id: &str, include_privilege
         lines.push(format!("Email {} {}: {}", e.field("date"), e.field("from"), e.field("subject")));
     }
     if privileged_hidden > 0 && !include_privileged {
-        lines.push(format!("{} privileged items withheld from this summary.", privileged_hidden));
+        lines.push("Privileged items were withheld from this summary.".to_string());
     }
     Ok(Json::obj(vec![
         ("matter_id", Json::s(matter_id)), ("number", Json::s(m.field("number"))),
         ("summary", Json::s(&lines.join("\n"))),
-        ("privileged_withheld", Json::n(if include_privileged { 0 } else { privileged_hidden as i64 })),
+        ("privileged_withheld", Json::Bool(!include_privileged && privileged_hidden > 0)),
     ]))
 }
 
@@ -261,8 +261,8 @@ pub fn decide_proposal(store: &mut Store, approver: &str, proposal_id: &str, app
     let proposal = store.find("ai_proposals", proposal_id).ok_or("proposal not found")?;
     if proposal.field("status") != "pending" { return Err("proposal already decided".into()); }
     let matter_id = proposal.field("matter_id").to_string();
-    if !matter_id.is_empty() && !store.can(approver, &matter_id, Action::View)
-        && !store.is_admin(approver) {
+    if !matter_id.is_empty() && !store.can(approver, &matter_id, Action::View) {
+        // Admin alone is not case access, here either.
         return Err("proposal not found or access not granted".into());
     }
     if !approve {
@@ -278,6 +278,7 @@ pub fn decide_proposal(store: &mut Store, approver: &str, proposal_id: &str, app
         "propose_send" => {
             // Send as the draft owner; approver must hold edit on the case.
             if !matter_id.is_empty() { store.require(approver, &matter_id, Action::Edit)?; }
+            // (send re-checks the owner's grant at send time too)
             store.send_email(proposal.field("actor"), arg(&args, "email_id"))
         }
         "propose_delete" => store.delete_email(approver, arg(&args, "email_id"))

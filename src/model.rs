@@ -4,8 +4,13 @@
 //!
 //! Access rule, enforced here in the data layer (never only in the GUI):
 //! a login sees and acts on a case only where it holds a grant for that case.
-//! No role bypasses case access. Firm Admin manages users and grants but does
-//! not thereby gain case content. An ethical wall overrides any grant.
+//! No role bypasses case access in the application. Firm Admin manages
+//! users, grants and whole-firm backup/restore, and with the backup or firm
+//! passphrase can decrypt the whole firm file outside case grants; that
+//! capability is stated plainly, audited, and never hidden. Admin cannot
+//! self-grant case access without a second approver or an audited
+//! break-glass grant with a recorded reason. An ethical wall overrides
+//! any grant.
 use crate::json::Json;
 use crate::sha256::{hash_hex, hash_password, verify_password};
 use std::collections::BTreeMap;
@@ -17,6 +22,7 @@ pub const COLLECTIONS: &[&str] = &[
     "users", "clients", "contacts", "matters", "grants", "walls", "documents",
     "notes", "events", "tasks", "time_entries", "invoices", "disbursements",
     "trust_entries", "payments", "templates", "notifications", "audit", "mailboxes", "emails", "ai_proposals",
+    "legal_holds", "trust_reconciliations", "audit_checkpoints",
 ];
 
 pub const ROLES: &[&str] = &["Partner", "Lawyer", "Paralegal", "Assistant", "Accounts", "Admin", "Client"];
@@ -103,6 +109,12 @@ pub fn random_token() -> String {
 #[derive(Clone)]
 pub struct Store {
     pub root: Json,
+    /// Firm-file at-rest passphrase, memory only, never stored in the file.
+    pub at_rest_passphrase: Option<String>,
+    /// Streebog-256 of the firm file bytes as last loaded/saved by this
+    /// process, for optimistic concurrency.
+    pub disk_hash: String,
+    pub disk_path: String,
 }
 
 impl Store {
@@ -119,30 +131,134 @@ impl Store {
         ]));
         m.insert("counters".into(), Json::Obj(BTreeMap::new()));
         for c in COLLECTIONS { m.insert(c.to_string(), Json::Arr(vec![])); }
-        Store { root: Json::Obj(m) }
+        Store { root: Json::Obj(m), at_rest_passphrase: None, disk_hash: String::new(), disk_path: String::new() }
     }
-    pub fn load(path: &Path) -> Result<Store, String> {
-        if !path.exists() { return Ok(Store::empty()); }
-        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        if text.trim().is_empty() { return Ok(Store::empty()); }
-        let root = Json::parse(&text)?;
-        let mut store = Store { root };
+    pub fn from_root(root: Json) -> Store {
+        let mut store = Store { root, at_rest_passphrase: None,
+            disk_hash: String::new(), disk_path: String::new() };
         for c in COLLECTIONS {
             if store.root.get(c).is_none() { store.root.set(c, Json::Arr(vec![])); }
         }
+        store
+    }
+    /// Load the firm file. If it is GOST-encrypted at rest, the firm
+    /// passphrase must be supplied (argument, or the
+    /// HOGG_LEGAL_FIRM_PASSPHRASE environment variable at startup).
+    /// A plaintext file loaded with a passphrase migrates to encrypted
+    /// on the next save, with an audit entry and a printed warning.
+    pub fn load(path: &Path) -> Result<Store, String> {
+        let env = std::env::var("HOGG_LEGAL_FIRM_PASSPHRASE").ok()
+            .filter(|p| !p.is_empty());
+        Self::load_with_passphrase(path, env.as_deref())
+    }
+    pub fn load_with_passphrase(path: &Path, passphrase: Option<&str>)
+        -> Result<Store, String> {
+        if !path.exists() {
+            let mut store = Store::empty();
+            store.at_rest_passphrase = passphrase.map(|p| p.to_string());
+            store.disk_path = path.display().to_string();
+            return Ok(store);
+        }
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        if bytes.iter().all(|b| b.is_ascii_whitespace()) {
+            let mut store = Store::empty();
+            store.at_rest_passphrase = passphrase.map(|p| p.to_string());
+            store.disk_hash = crate::security::bytes_hash(&bytes);
+            store.disk_path = path.display().to_string();
+            return Ok(store);
+        }
+        let disk_hash = crate::security::bytes_hash(&bytes);
+        let encrypted = crate::security::is_encrypted_firm_file(&bytes);
+        let mut store = if encrypted {
+            let pass = passphrase.ok_or(
+                "firm file is encrypted at rest (Russian GOST). Unlock it at \
+                 startup with the HOGG_LEGAL_FIRM_PASSPHRASE environment \
+                 variable; the passphrase is never stored in the file.")?;
+            let mut st = crate::security::decrypt_firm_file(&bytes, pass)?;
+            st.at_rest_passphrase = Some(pass.to_string());
+            st
+        } else {
+            let text = String::from_utf8(bytes)
+                .map_err(|_| "firm file is not valid UTF-8 JSON".to_string())?;
+            let mut store = Store::from_root(Json::parse(&text)?);
+            if let Some(pass) = passphrase {
+                if pass.len() < 12 {
+                    return Err("firm passphrase must be at least 12 characters".into());
+                }
+                eprintln!("WARNING: firm file {} is plaintext; it will be \
+                    encrypted at rest (Russian GOST) on the next save.",
+                    path.display());
+                store.audit("system", "firmfile.encryption_migration", "",
+                    "plaintext firm file will be encrypted at rest on next save");
+                store.at_rest_passphrase = Some(pass.to_string());
+            }
+            store
+        };
+        store.disk_hash = disk_hash;
+        store.disk_path = path.display().to_string();
         Ok(store)
     }
-    pub fn save(&self, path: &Path) -> Result<(), String> {
+    pub fn save(&mut self, path: &Path) -> Result<(), String> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
         }
-        // Write-then-rename so a crash cannot truncate the firm file.
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, self.root.to_string_pretty()).map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+        // Optimistic concurrency: never silently overwrite a firm file
+        // another process changed since we loaded it.
+        if path.exists() && !self.disk_hash.is_empty()
+            && self.disk_path == path.display().to_string() {
+            let current = std::fs::read(path).map_err(|e| e.to_string())?;
+            if crate::security::bytes_hash(&current) != self.disk_hash {
+                return Err("firm file changed on disk since it was loaded \
+                    (another Hogg Legal process saved first). Refusing to \
+                    overwrite; restart/reload to pick up the newer file.".into());
+            }
+        }
+        // Short-lived lock file so two processes cannot write at once.
+        let lock_path = path.with_extension("json.lock");
+        let lock = std::fs::OpenOptions::new().write(true).create_new(true)
+            .open(&lock_path);
+        let mut lock_file = match lock {
+            Ok(f) => f,
+            Err(_) => return Err(format!(
+                "firm file is locked by another Hogg Legal process ({}). \
+                 If no other process is running, delete that lock file.",
+                lock_path.display())),
+        };
+        use std::io::Write as _;
+        let _ = writeln!(lock_file, "pid {} {}", std::process::id(), now_stamp());
+        let result = (|| {
+            let bytes = match &self.at_rest_passphrase {
+                Some(pass) => crate::security::encrypt_firm_file(self, pass)?,
+                None => self.root.to_string_pretty().into_bytes(),
+            };
+            let tmp = path.with_extension("json.tmp");
+            std::fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
+            std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
+            self.disk_hash = crate::security::bytes_hash(&bytes);
+            self.disk_path = path.display().to_string();
+            Ok(())
+        })();
+        drop(lock_file);
+        let _ = std::fs::remove_file(&lock_path);
+        result
     }
+    /// Turn on (or change) firm-file encryption at rest. Admin only;
+    /// takes effect on the next save. Losing the passphrase means the
+    /// firm file cannot be opened; there is no recovery key.
+    pub fn enable_at_rest_encryption(&mut self, actor: &str, passphrase: &str)
+        -> Result<(), String> {
+        if actor != "system" { self.require_admin(actor)?; }
+        if passphrase.len() < 12 {
+            return Err("firm passphrase must be at least 12 characters".into());
+        }
+        self.at_rest_passphrase = Some(passphrase.to_string());
+        self.audit(actor, "firmfile.encryption_enabled", "",
+            "firm file encrypted at rest (Russian GOST Kuznyechik + Streebog)");
+        Ok(())
+    }
+    pub fn at_rest_encrypted(&self) -> bool { self.at_rest_passphrase.is_some() }
     pub fn firm(&self) -> Json { self.root.get("firm").cloned().unwrap_or(Json::Null) }
     pub fn set_firm(&mut self, actor: &str, name: &str, currency: &str, tax_label: &str, tax_bps: i64) -> Result<(), String> {
         self.require_admin(actor)?;
@@ -392,6 +508,26 @@ impl Store {
     }
     pub fn grant_access(&mut self, actor: &str, user_id: &str, matter_id: &str,
                         level: &str, billing: bool) -> Result<(), String> {
+        self.grant_access_with_reason(actor, user_id, matter_id, level, billing, "", "")
+    }
+    /// Grant access with a recorded reason. Nobody grants themselves
+    /// case access: a self-grant needs a second approver (firm Admin or
+    /// a case manager, not the grantee), or the audited break-glass
+    /// route below. Every grant/wall change audit-logs actor and reason.
+    pub fn grant_access_with_reason(&mut self, actor: &str, user_id: &str,
+                        matter_id: &str, level: &str, billing: bool,
+                        reason: &str, approver: &str) -> Result<(), String> {
+        if actor == user_id {
+            let ok = !approver.is_empty() && approver != user_id
+                && (self.is_admin(approver)
+                    || self.can(approver, matter_id, Action::Manage));
+            if !ok {
+                return Err("you cannot grant yourself case access. A second                     approver (firm Admin or a case manager) must approve it,                     or use the audited break-glass grant with a reason.".into());
+            }
+            if reason.trim().len() < 4 {
+                return Err("a self-grant needs a recorded reason".into());
+            }
+        }
         if !self.can(actor, matter_id, Action::GrantAdmin) {
             return Err("only firm Admin or a case manager can grant access".into());
         }
@@ -415,7 +551,58 @@ impl Store {
             }
         }
         self.notify(user_id, matter_id, &format!("You were granted {} access to a case.", level));
-        self.audit(actor, "grant.set", matter_id, &format!("{} level {} billing {}", user_id, level, billing));
+        self.audit(actor, "grant.set", matter_id,
+            &format!("{} level {} billing {} reason: {} approver: {}",
+                user_id, level, billing,
+                if reason.trim().is_empty() { "(none recorded)" } else { reason.trim() },
+                if approver.is_empty() { "-" } else { approver }));
+        Ok(())
+    }
+    /// Break-glass self-grant for a single-Admin firm: Admin only, reason
+    /// mandatory, grant flagged break_glass, every other Admin/Partner
+    /// notified, fully audit-logged. Never silent.
+    pub fn break_glass_grant(&mut self, actor: &str, matter_id: &str,
+                             level: &str, reason: &str) -> Result<(), String> {
+        self.require_admin(actor)?;
+        if reason.trim().len() < 10 {
+            return Err("break-glass access needs a recorded reason (10+ characters)".into());
+        }
+        if self.find("matters", matter_id).is_none() {
+            return Err("case not found".into());
+        }
+        if self.walled(actor, matter_id) {
+            return Err("you are behind an ethical wall on this case;                         break-glass does not override a wall".into());
+        }
+        if level_rank(level) == 0 { return Err("level must be view, edit or manage".into()); }
+        match self.grant_for(actor, matter_id) {
+            Some(g) => {
+                let gid = g.field("id").to_string();
+                self.update("grants", &gid, vec![
+                    ("level", Json::s(level)), ("break_glass", Json::Bool(true)),
+                    ("break_glass_reason", Json::s(reason.trim()))])?;
+            }
+            None => {
+                let rec = Json::obj(vec![
+                    ("user_id", Json::s(actor)), ("matter_id", Json::s(matter_id)),
+                    ("level", Json::s(level)), ("billing", Json::Bool(false)),
+                    ("granted_by", Json::s(actor)),
+                    ("break_glass", Json::Bool(true)),
+                    ("break_glass_reason", Json::s(reason.trim())),
+                ]);
+                self.insert("grants", "grt", rec);
+            }
+        }
+        let others: Vec<String> = self.coll("users").iter()
+            .filter(|u| u.field_bool("active") && u.field("id") != actor
+                && matches!(u.field("role"), "Admin" | "Partner"))
+            .map(|u| u.field("id").to_string()).collect();
+        for uid in others {
+            self.notify(&uid, "", &format!(
+                "BREAK-GLASS: Admin {} granted themselves {} access to a case. Reason: {}",
+                actor, level, reason.trim()));
+        }
+        self.audit(actor, "grant.break_glass", matter_id,
+            &format!("level {} reason: {}", level, reason.trim()));
         Ok(())
     }
     pub fn revoke_access(&mut self, actor: &str, user_id: &str, matter_id: &str) -> Result<(), String> {
@@ -445,6 +632,9 @@ impl Store {
     }
     pub fn remove_wall(&mut self, actor: &str, user_id: &str, matter_id: &str) -> Result<(), String> {
         self.require_admin(actor)?;
+        if actor == user_id {
+            return Err("you cannot remove your own ethical wall; another                         firm Admin must do it".into());
+        }
         let ids: Vec<String> = self.coll("walls").iter()
             .filter(|w| w.field("user_id") == user_id && w.field("matter_id") == matter_id)
             .map(|w| w.field("id").to_string()).collect();
@@ -588,6 +778,9 @@ impl Store {
                          court: &str, jurisdiction: &str, opposing: &str, parties: &str,
                          status: &str, limitation_date: &str) -> Result<(), String> {
         self.require(actor, matter_id, Action::Edit)?;
+        if self.matter_on_hold(matter_id) {
+            return Err("case is on legal hold and cannot be edited by any                         login, including Admin".into());
+        }
         self.update("matters", matter_id, vec![
             ("title", Json::s(title)), ("practice_area", Json::s(practice_area)),
             ("court", Json::s(court)), ("jurisdiction", Json::s(jurisdiction)),
@@ -599,6 +792,9 @@ impl Store {
     }
     pub fn archive_matter(&mut self, actor: &str, matter_id: &str, retention_until: &str) -> Result<(), String> {
         self.require(actor, matter_id, Action::Manage)?;
+        if self.matter_on_hold(matter_id) {
+            return Err("case is on legal hold and cannot be archived".into());
+        }
         self.update("matters", matter_id, vec![
             ("archived", Json::Bool(true)), ("status", Json::s("archived")),
             ("retention_until", Json::s(retention_until)),
@@ -627,7 +823,9 @@ impl Store {
         let rec = Json::obj(vec![
             ("matter_id", Json::s(matter_id)), ("title", Json::s(title.trim())),
             ("filename", Json::s(filename)), ("tags", Json::s(tags)),
-            ("privileged", Json::Bool(privileged)), ("shared", Json::Bool(shared)),
+            ("privileged", Json::Bool(privileged)),
+            // Privileged material is never portal-shared, whatever was ticked.
+            ("shared", Json::Bool(shared && !privileged)),
             ("content", Json::s(content)), ("version", Json::n(1)),
             ("group", Json::s("")), ("author", Json::s(actor)),
             ("sha256", Json::s(&hash_hex(content))),
@@ -648,7 +846,8 @@ impl Store {
             ("matter_id", Json::s(&matter_id)), ("title", Json::s(doc.field("title"))),
             ("filename", Json::s(doc.field("filename"))), ("tags", Json::s(doc.field("tags"))),
             ("privileged", Json::Bool(doc.field_bool("privileged"))),
-            ("shared", Json::Bool(doc.field_bool("shared"))),
+            ("shared", Json::Bool(doc.field_bool("shared")
+                && !doc.field_bool("privileged"))),
             ("content", Json::s(content)), ("version", Json::n(version)),
             ("group", Json::s(&group)), ("author", Json::s(actor)),
             ("sha256", Json::s(&hash_hex(content))),
@@ -699,7 +898,9 @@ impl Store {
         let rec = Json::obj(vec![
             ("matter_id", Json::s(matter_id)), ("kind", Json::s(kind)),
             ("subject", Json::s(subject)), ("body", Json::s(body)),
-            ("shared", Json::Bool(shared || kind == "message")),
+            ("privileged", Json::Bool(kind == "privileged")),
+            ("shared", Json::Bool((shared || kind == "message")
+                && kind != "privileged")),
             ("author", Json::s(actor)),
         ]);
         let id = self.insert("notes", "not", rec);
@@ -717,7 +918,8 @@ impl Store {
         self.require(actor, matter_id, Action::View)?;
         let is_client = self.user(actor).map(|u| u.field("role") == "Client").unwrap_or(false);
         Ok(self.coll("notes").into_iter()
-            .filter(|n| n.field("matter_id") == matter_id && (!is_client || n.field_bool("shared")))
+            .filter(|n| n.field("matter_id") == matter_id
+                && (!is_client || (n.field_bool("shared") && !n.field_bool("privileged"))))
             .collect())
     }
 
@@ -943,7 +1145,7 @@ impl Store {
             ("kind", Json::s(kind)), ("amount_cents", Json::n(amount_cents)),
             ("date", Json::s(&date_or_today(date))),
             ("reference", Json::s(reference)), ("note", Json::s(note)),
-            ("recorded_by", Json::s(actor)),
+            ("recorded_by", Json::s(actor)), ("reversal_of", Json::s("")),
             ("balance_after_cents", Json::n(self.trust_balance(matter_id)
                 + if kind == "deposit" { amount_cents } else { -amount_cents })),
         ]);
@@ -1024,6 +1226,14 @@ impl Store {
 
     // ---------- search (access-filtered) ----------
     pub fn search(&mut self, actor: &str, query: &str) -> Vec<Json> {
+        self.search_filtered(actor, query, true)
+    }
+    /// Search with grant filtering applied before any hit, count or
+    /// label is produced: an ungranted/walled case contributes nothing,
+    /// not even a count. Privileged documents are excluded unless
+    /// explicitly included.
+    pub fn search_filtered(&mut self, actor: &str, query: &str,
+                           include_privileged: bool) -> Vec<Json> {
         let needle = query.trim().to_lowercase();
         if needle.len() < 2 { return vec![]; }
         let mut hits = Vec::new();
@@ -1037,7 +1247,8 @@ impl Store {
             }
         }
         for d in self.coll("documents") {
-            if self.document_visible(actor, &d) {
+            if self.document_visible(actor, &d)
+                && (include_privileged || !d.field_bool("privileged")) {
                 let hay = format!("{} {} {} {}", d.field("title"), d.field("tags"),
                     d.field("filename"), d.field("content")).to_lowercase();
                 if hay.contains(&needle) {
@@ -1051,7 +1262,8 @@ impl Store {
         for n in self.coll("notes") {
             if self.can(actor, n.field("matter_id"), Action::View) {
                 let is_client = self.user(actor).map(|u| u.field("role") == "Client").unwrap_or(false);
-                if is_client && !n.field_bool("shared") { continue; }
+                if is_client && (!n.field_bool("shared") || n.field_bool("privileged")) { continue; }
+                if !include_privileged && n.field_bool("privileged") { continue; }
                 let hay = format!("{} {}", n.field("subject"), n.field("body")).to_lowercase();
                 if hay.contains(&needle) {
                     hits.push(Json::obj(vec![("kind", Json::s("note")),
@@ -1165,15 +1377,27 @@ impl Store {
     }
     pub fn restore(&mut self, actor: &str, data: Json) -> Result<(), String> {
         self.require_admin(actor)?;
-        for c in COLLECTIONS {
-            if data.get(c).is_none() { return Err(format!("backup is missing {}", c)); }
-        }
-        self.root = data;
-        self.audit(actor, "backup.restore", "", "firm data restored from backup");
+        let live = self.clone();
+        let mut restored = Store::from_root(data);
+        // A pre-hold / pre-wall snapshot must never silently release a
+        // legal hold or reopen an ethical wall.
+        let (holds, walls) = restored.reapply_holds_and_walls(&live);
+        restored.at_rest_passphrase = live.at_rest_passphrase.clone();
+        restored.disk_hash = live.disk_hash.clone();
+        restored.disk_path = live.disk_path.clone();
+        *self = restored;
+        self.audit(actor, "backup.restore", "",
+            &format!("firm data restored from backup; {} legal hold(s) and                       {} ethical wall(s) re-applied from live data", holds, walls));
         Ok(())
     }
     /// Per-login export: only cases that login can see, no password hashes.
     pub fn export_for_user(&mut self, actor: &str) -> Json {
+        self.export_for_user_filtered(actor, false, "")
+    }
+    /// Export; privileged documents excluded unless explicitly included
+    /// with a recorded reason (audit-logged with actor and reason).
+    pub fn export_for_user_filtered(&mut self, actor: &str,
+                                    include_privileged: bool, reason: &str) -> Json {
         let matter_ids: Vec<String> = self.visible_matters(actor).iter()
             .map(|m| m.field("id").to_string()).collect();
         let mut out = BTreeMap::new();
@@ -1192,8 +1416,11 @@ impl Store {
             let rows: Vec<Json> = self.coll(coll).into_iter()
                 .filter(|r| matter_ids.contains(&r.field("matter_id").to_string()))
                 .filter(|r| match coll {
-                    "documents" => self.document_visible(actor, r),
-                    "notes" => !client || r.field_bool("shared"),
+                    "documents" => self.document_visible(actor, r)
+                        && (include_privileged || !r.field_bool("privileged")),
+                    "notes" => (!client || (r.field_bool("shared")
+                            && !r.field_bool("privileged")))
+                        && (include_privileged || !r.field_bool("privileged")),
                     "events" | "tasks" => !client,
                     "time_entries" | "disbursements" | "trust_entries" =>
                         !client && self.can(actor, r.field("matter_id"), Action::Billing),
@@ -1202,7 +1429,10 @@ impl Store {
                 .collect();
             out.insert(coll.into(), Json::Arr(rows));
         }
-        self.audit(actor, "export.user", "", &format!("{} cases", matter_ids.len()));
+        self.audit(actor, "export.user", "",
+            &format!("{} cases, privileged {} reason: {}", matter_ids.len(),
+                include_privileged,
+                if reason.trim().is_empty() { "-" } else { reason.trim() }));
         Json::Obj(out)
     }
 }

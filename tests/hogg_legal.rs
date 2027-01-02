@@ -321,8 +321,13 @@ fn ai_scope_denial_and_privilege() {
     let args = Json::obj(vec![("query", Json::s("privileged strategy"))]);
     let hits = ai::call_tool(&mut f.store, &f.partner, "search", &args).unwrap();
     assert_eq!(hits.as_arr().len(), 0);
+    // Including privileged material without a recorded reason is refused.
     let args = Json::obj(vec![("query", Json::s("privileged strategy")),
         ("include_privileged", Json::Bool(true))]);
+    assert!(ai::call_tool(&mut f.store, &f.partner, "search", &args).is_err());
+    let args = Json::obj(vec![("query", Json::s("privileged strategy")),
+        ("include_privileged", Json::Bool(true)),
+        ("privilege_reason", Json::s("preparing advice for client"))]);
     let hits = ai::call_tool(&mut f.store, &f.partner, "search", &args).unwrap();
     assert_eq!(hits.as_arr().len(), 1);
     // Every AI call audit-logged.

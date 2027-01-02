@@ -9,8 +9,10 @@
 //!   hogg-legal backup-now [--data PATH]
 //!   hogg-legal backup-verify --file SNAPSHOT.hlgbak [--data PATH]
 //!   hogg-legal backup-drill --file SNAPSHOT.hlgbak [--data PATH]
-//! Backup commands read the firm passphrase from the
+//! Backup commands read the backup passphrase from the
 //! HOGG_LEGAL_BACKUP_PASSPHRASE environment variable only, never argv.
+//! An encrypted firm file is unlocked at startup with
+//! HOGG_LEGAL_FIRM_PASSPHRASE (a separate passphrase), never argv.
 //! Local file access is the authority; actions audit-log as "system".
 use hogg_legal::gui;
 use hogg_legal::model::{seed_demo, Store};
@@ -136,6 +138,34 @@ fn main() {
                 println!("{}", result?);
                 Ok(())
             }
+            "encrypt-firm-file" => {
+                // Local file access is the authority, as with backup CLI.
+                let pass = std::env::var("HOGG_LEGAL_FIRM_PASSPHRASE")
+                    .map_err(|_| "set HOGG_LEGAL_FIRM_PASSPHRASE (never pass it on the command line)".to_string())?;
+                let mut store = Store::load_with_passphrase(&data, None)
+                    .or_else(|_| Store::load(&data))?;
+                store.enable_at_rest_encryption("system", &pass)?;
+                store.save(&data)?;
+                println!("Firm file encrypted at rest (Russian GOST Kuznyechik + Streebog): {}", data.display());
+                println!("Unlock at startup with HOGG_LEGAL_FIRM_PASSPHRASE. Losing it means the file cannot be opened.");
+                Ok(())
+            }
+            "audit-checkpoint" => {
+                let mut store = Store::load(&data)?;
+                let checkpoint = store.audit_checkpoint("system")?;
+                store.save(&data)?;
+                println!("{}", checkpoint.to_string_pretty());
+                Ok(())
+            }
+            "trust-reconciliation" => {
+                let store = Store::load(&data)?;
+                let admin = store.coll("users").iter()
+                    .find(|u| u.field("role") == "Admin")
+                    .map(|u| u.field("id").to_string())
+                    .ok_or("no Admin login in firm file")?;
+                println!("{}", store.trust_reconciliation(&admin)?.to_string_pretty());
+                Ok(())
+            }
             "mcp" => {
                 let email = arg(&args, "--as").ok_or("--as EMAIL is required (the login the AI acts as)")?;
                 hogg_legal::ai::run_mcp(&data, &email)
@@ -146,7 +176,7 @@ fn main() {
                 Ok(())
             }
             other => Err(format!(
-                "unknown command '{}'. Use serve, init-admin, demo, check, backup-now, backup-verify, backup-drill, mcp or version.", other)),
+                "unknown command '{}'. Use serve, init-admin, demo, check, encrypt-firm-file, audit-checkpoint, trust-reconciliation, backup-now, backup-verify, backup-drill, mcp or version.", other)),
         }
     })();
     if let Err(e) = result {

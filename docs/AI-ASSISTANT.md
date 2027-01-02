@@ -1,4 +1,4 @@
-# AI assistant interface
+# AI assistant interface (1.0.3)
 
 Hogg Legal has an AI assistant interface so an assistant such as Finch, or
 the firm's chosen assistant, can work inside the practice system.
@@ -30,11 +30,22 @@ assistant to the MCP/API endpoint.
 ## Hard rules
 
 - The AI acts only within the login's per-case grants and ethical walls,
-  enforced in the data layer. It can never read, list or search a case the
-  login has not been granted, and proposals cannot reference ungranted cases.
+  enforced in the data layer. Grant filtering happens **before** counts
+  and snippets are produced, so search results, result counts and excerpts
+  never leak an ungranted case's existence or content. The MCP server
+  **refuses** requests naming an ungranted case outright (it does not
+  confirm whether the case exists), and proposals cannot reference
+  ungranted cases.
 - Privileged material is excluded from AI search and summaries unless the
-  human explicitly passes `include_privileged` for that call.
-- Every AI read and action is audit-logged (`ai.*` entries).
+  human explicitly passes `include_privileged` for that call **with a
+  recorded reason**; the explicit inclusion and its reason are
+  audit-logged. Privilege propagates through threads, replies, forwards
+  and attachments, so a privileged thread cannot be reached piecemeal
+  through an unflagged reply. Privileged material is never available to
+  client-portal logins, with or without the assistant.
+- Every AI read and action is audit-logged (`ai.*` entries). An external
+  audit checkpoint can be exported so the firm can anchor the audit
+  chain outside the program and detect later tampering.
 - Sending email, filing, deleting, billing and trust-ledger changes are
   proposals only. A human approves or rejects them on the AI assistant page
   in the GUI before anything takes effect, and the approver's own grants

@@ -140,7 +140,7 @@ section{padding-top:88px}
   <div class="rule"><span></span></div>
   <p class="lede">Proprietary law-firm practice software for macOS and
   Windows, built in Rust as one self-contained binary, in active daily
-  development (version 1.0.2). Beta testing is open to law firms and
+  development (version 1.0.3). Beta testing is open to law firms and
   legal teams.</p>
   <p class="sub">Access is granted case by case under written permission —
   there is no public download promise, and beta builds are for evaluation
@@ -198,7 +198,9 @@ section{padding-top:88px}
         <li>Grant view, edit and manage on different matters; confirm each login sees exactly its grants.</li>
         <li>Confirm a login with no grant cannot find the matter in search, reports, exports, notifications or email.</li>
         <li>Place an ethical wall over an existing grant; confirm the wall wins everywhere.</li>
-        <li>Confirm firm Admin cannot open case content without a grant.</li>
+        <li>Confirm firm Admin cannot open case content without a grant, cannot self-grant without a second approver, and that single-admin break-glass requires a recorded reason and appears in the audit log.</li>
+        <li>Encrypted firm file at rest: start with the correct <code>HOGG_LEGAL_FIRM_PASSPHRASE</code>, then a wrong one and confirm the program refuses to start; upgrade a plaintext dummy firm file and confirm it migrates to encrypted form.</li>
+        <li>Search as an ungranted login: confirm result counts and snippets reveal nothing about ungranted matters.</li>
         <li>Confirm billing data (time, disbursements, trust) needs the billing flag, in views and exports.</li>
       </ul></div>
     <div class="card"><span class="num">II.</span><h3>Email centrepiece</h3>
@@ -207,7 +209,9 @@ section{padding-top:88px}
         <li>Check threading and full-text search across mailboxes.</li>
         <li>Save attachments into versioned matter documents.</li>
         <li>Send, reply and forward from the matter with templates and signatures; try drafts and scheduled send.</li>
-        <li>Flag privileged and confidential mail; place a legal hold; run an e-discovery export and verify exclusions.</li>
+        <li>Flag privileged mail, then reply, forward and attach from that thread; confirm privilege propagates, the client portal cannot see it, and explicit inclusion demands a reason and is audited.</li>
+        <li>Place a legal hold; confirm delete, move/re-file and edit are blocked for everyone including Admin, and that the hold is still in force after restoring an older snapshot.</li>
+        <li>Run an e-discovery export; check the manifest's per-message hashes, query, custodian, date range and inclusion/exclusion counts.</li>
         <li>Check deadline/hearing extraction asks a human to confirm.</li>
       </ul></div>
     <div class="card"><span class="num">III.</span><h3>Matters, documents, calendar, billing</h3>
@@ -216,13 +220,14 @@ section{padding-top:88px}
         <li>Upload and version documents; tag and flag privileged documents; share one to the client portal.</li>
         <li>Add hearings, deadlines and limitation dates; check reminders and tasks.</li>
         <li>Record time and disbursements; raise an invoice with tax; record a payment.</li>
-        <li>Record dummy trust ledger entries; check balance checks and audit entries. (Records only — no money moves.)</li>
+        <li>Record dummy trust ledger entries; run the three-way reconciliation and trial balance, correct an entry with a reversing entry (history must not be rewritten), and check the hash-manifest regulator export. (Records only — no money moves.)</li>
+        <li>Open the same dummy matter in two sessions and save from both; confirm optimistic concurrency stops the stale save instead of silently overwriting, and that a second program instance respects the lock file.</li>
         <li>Read WIP, aged-debtor, deadline, workload and profitability reports as different logins.</li>
       </ul></div>
     <div class="card"><span class="num">IV.</span><h3>AI assistant</h3>
       <ul class="check">
         <li>Ask the assistant about a matter your login is granted; check the answer and the audit log.</li>
-        <li>Ask about a walled-off matter; confirm refusal with nothing leaked.</li>
+        <li>Ask about a walled-off or ungranted matter through MCP; confirm outright refusal, with no count, snippet or existence leak.</li>
         <li>Ask it to send, file or bill; confirm a human approval step stops it.</li>
         <li>Confirm privileged material stays out unless explicitly included, and the firm can disable the assistant.</li>
       </ul></div>
@@ -231,7 +236,8 @@ section{padding-top:88px}
         <li>As a portal login, confirm only shared documents, shared notes/messages and billing are visible and exportable.</li>
         <li>Backup &amp; sync always: on the Backup page set a destination — a Google Drive, OneDrive or Dropbox synced folder, a second drive, or a network share — and a firm backup passphrase (12+ characters). Confirm an encrypted snapshot appears in the folder and syncs; confirm the archive contains no readable client names.</li>
         <li>Encryption is Russian GOST cryptography: Kuznyechik cipher (GOST R 34.12-2015) with Streebog hashing (GOST R 34.11-2012). Try Verify now with the passphrase unlocked; try a wrong passphrase at restore and confirm it is refused.</li>
-        <li>Run a restore drill and confirm live data is untouched; then restore a snapshot, confirm backup settings and sync destination survive, and run <code>hogg-legal check</code> to verify the audit chain.</li>
+        <li>Run a restore drill and confirm live data is untouched; then restore a snapshot, confirm backup settings, sync destination and legal holds survive, and run <code>hogg-legal check</code> to verify the audit chain. Export an external audit checkpoint.</li>
+        <li>Truncate a copy of a snapshot (and separately, make a conflicting copy with the same name) and confirm the sidecar manifest check refuses both; confirm the independent local snapshot copy exists apart from the synced folder.</li>
         <li>Confirm backup is Admin-only: a lawyer login must not see the Backup page, and every backup/verify/drill/restore/failure must appear in the audit log. Restart the program and confirm the dashboard warns that the passphrase must be re-entered.</li>
       </ul></div>
   </div>
@@ -252,9 +258,14 @@ section{padding-top:88px}
     <div>
       <div class="sec-head"><p class="eyebrow">Stated Plainly</p><h2>Known beta limits</h2></div>
       <ul class="plain">
-        <li>Unsigned builds; first-launch warnings expected.</li>
-        <li>Live Microsoft 365 / Google Workspace mailbox commissioning needs a
-          firm mail relay and a real mailbox — not part of dummy-data beta.</li>
+        <li>Unsigned, unnotarised builds; first-launch warnings expected. No
+          third-party security review or penetration test yet.</li>
+        <li>Live Microsoft 365 / Google Workspace mailbox commissioning against
+          a real tenant has not been done; it needs a firm mail relay and a
+          real mailbox — not part of dummy-data beta. The dummy IMAP/SMTP
+          harness is a test fixture, not a live connection.</li>
+        <li>Backup sync runs through the desktop synced folder; a direct
+          Google Drive API connection is not built in.</li>
         <li>Documents stored as text in the firm file; browser-served GUI, no
           native shell yet.</li>
         <li>Nowhere near finished; improving daily.</li>

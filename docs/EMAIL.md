@@ -1,9 +1,11 @@
-# Email management in Hogg Legal
+# Email management in Hogg Legal 1.0.3
 
 Email is the centrepiece of Hogg Legal. Every email is filed to a matter,
 and a login only ever sees email for cases it has been granted. Ethical
 walls apply to the inbox, search, filing suggestions, notifications and
-e-discovery export.
+e-discovery export. Grant filtering happens before search counts and
+snippets are produced, so ungranted mail leaks neither content nor
+existence.
 
 ## Mailboxes
 
@@ -25,15 +27,18 @@ Provider settings:
 Hogg Legal is one Rust binary with no external dependencies, so it speaks
 plain IMAP and plain SMTP itself:
 
-- **Proven in tests and live checks:** mailbox records, unified inbox,
-  filing with suggestions, threading, search, attachments into matter
-  documents, compose/reply/forward drafts, scheduled send, SMTP submission
-  to a relay (verified against a local test relay), `.eml` import with
-  Message-ID de-duplication, privilege/confidentiality flags, legal hold,
-  deadline extraction with human confirmation, e-discovery export, and
-  access denial for ungranted and walled users.
-- **Needs a real firm mailbox to commission:** live Microsoft 365 and
-  Google Workspace connections. Both providers require TLS and modern
+- **Proven in tests:** mailbox records, unified inbox, filing with
+  suggestions, threading, search, attachments into matter documents,
+  compose/reply/forward drafts, scheduled send, SMTP submission and IMAP
+  ingest against a **dummy IMAP/SMTP harness** (a local test server, not a
+  real provider), `.eml` import with Message-ID de-duplication,
+  privilege/confidentiality flags and propagation, legal hold, deadline
+  extraction with human confirmation, e-discovery export, and access
+  denial for ungranted and walled users. A dummy harness proves the
+  protocol paths; it does not prove a live provider connection.
+- **Not yet done — needs a real firm mailbox/tenant to commission:**
+  live Microsoft 365 and Google Workspace connections. No live Microsoft
+  365 commissioning against a real tenant has been performed yet. Both providers require TLS and modern
   authentication (OAuth2 or app passwords), which a dependency-free binary
   cannot negotiate directly. The supported route is the firm's mail
   gateway/relay: point the mailbox SMTP host at the firm relay (Microsoft
@@ -61,10 +66,23 @@ against the firm's real mailbox.
 5. **Deadlines**: candidate hearing/deadline dates are extracted from the
    email and confirmed by a human into the calendar. Nothing is calendared
    automatically.
-6. **Privilege/confidentiality/legal hold** flags per email. Legal hold
-   blocks deletion and re-filing; only firm Admin releases a hold.
-7. **E-discovery export** per matter: JSON index with SHA-256 per message
-   plus message text. Privileged mail is withheld by default and only a
-   case manager can include it.
+6. **Privilege propagates.** A privileged message makes its thread
+   privileged: replies, forwards, attachments and exports inherit the
+   flag, and privileged material is blocked from the client portal.
+   Including privileged material where it is normally withheld requires
+   an explicit inclusion with a recorded reason, and that inclusion is
+   audit-logged. Confidentiality flags behave the same way for portal
+   sharing.
+7. **Legal hold is immutable while in force.** It blocks delete, move
+   (re-filing) and edit — including by firm Admin — and holds are
+   re-applied after a backup restore, so a restore cannot drop one.
+   Releasing a hold is a separate, audited act.
+8. **E-discovery export** per matter is hold- and privilege-aware and
+   ships a manifest recording, per message, its hash, plus the query,
+   custodian, date range, and inclusion/exclusion counts (how many
+   messages were included, withheld as privileged, and held), so the
+   receiving side can reconcile exactly what was produced and what was
+   withheld and why. Privileged mail is withheld by default; explicit
+   inclusion needs a reason and is audited (above).
 
 Every view, file, send, flag change, delete and export is audit-logged.

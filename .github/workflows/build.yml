@@ -32,7 +32,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: HoggLegal-macos
-          path: dist/HoggLegal-1.0.2-macos.dmg
+          path: dist/HoggLegal-1.0.3-macos.dmg
 
   windows:
     needs: test
@@ -53,5 +53,5 @@ jobs:
         with:
           name: HoggLegal-windows
           path: |
-            dist/HoggLegal-1.0.2-windows.zip
-            dist/HoggLegal-1.0.2-setup.exe
+            dist/HoggLegal-1.0.3-windows.zip
+            dist/HoggLegal-1.0.3-setup.exe
