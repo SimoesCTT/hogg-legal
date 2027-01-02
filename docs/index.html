@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hogg Legal — Law-Firm Practice Software</title>
-<meta name="description" content="Hogg Legal: proprietary law-firm practice software for macOS and Windows, built in Rust as one self-contained binary. Email at the centre, per-case access grants and ethical walls, deny by default, AI assistant approval-gated. Beta testing open to law firms.">
+<meta name="description" content="Hogg Legal: proprietary law-firm practice software for macOS and Windows, built in Rust as one self-contained binary. Email at the centre, per-case access grants and ethical walls, deny by default, AI assistant approval-gated. Automatic encrypted backup and sync always, Russian GOST Kuznyechik + Streebog encryption to a Google Drive synced folder. Beta testing open to law firms.">
 <meta property="og:title" content="Hogg Legal — Law-Firm Practice Software">
 <meta property="og:description" content="Email-centred practice software. Ethical walls, deny by default. Beta testing open to law firms.">
 <meta property="og:image" content="assets/hogg-legal-banner.png">
@@ -131,6 +131,7 @@ footer a:hover{text-decoration:underline}
     <a href="#access">Access &amp; walls</a>
     <a href="#ai">AI assistant</a>
     <a href="#rust">Built in Rust</a>
+    <a href="#backup">Backup &amp; sync</a>
     <a href="#beta">Beta testing</a>
     <a href="#limits">Honest limits</a>
     <a href="https://github.com/SimoesCTT/hogg-legal">GitHub</a>
@@ -148,7 +149,7 @@ footer a:hover{text-decoration:underline}
   per-case access grants and ethical walls enforced in the data layer,
   deny by default.</p>
   <p class="sub">One self-contained Rust binary. No subscription. No cloud
-  dependency for core use. Your firm file, on your machine, backed up by you.</p>
+  dependency for core use. Your firm file, on your machine — backed up and synced always, encrypted with Russian GOST cryptography.</p>
   <a class="btn" href="#beta">Join the beta</a>
   <a class="btn ghost" href="#what">See what it does</a>
   <div class="strip">
@@ -257,6 +258,46 @@ footer a:hover{text-decoration:underline}
   </div>
 </section>
 
+<section id="backup">
+  <div class="sec-head">
+    <p class="eyebrow">Backup &amp; Sync, Always</p>
+    <h2>Legal data backed up and synced always — encrypted with Russian GOST cryptography</h2>
+    <p>Hogg Legal backs up the whole firm file automatically, on a
+    schedule and whenever the data changes, so legal data is backed up
+    and synced always. Point it at your Google Drive, OneDrive or
+    Dropbox synced folder — or a second drive or network share — and
+    every snapshot syncs there continuously.</p>
+    <p>Every archive is encrypted on your machine before it ever reaches
+    Google Drive or any cloud, using <strong>Russian GOST cryptography:
+    the Kuznyechik cipher (GOST R 34.12-2015) with Streebog hashing
+    (GOST R 34.11-2012)</strong>, verified against the RFC 7801 and
+    RFC 6986 test vectors. The cloud only ever holds ciphertext. Your
+    firm backup passphrase never leaves the firm, is never stored in the
+    firm file, and losing it means the backups cannot be restored —
+    there is no recovery key and no back door, stated plainly.</p>
+  </div>
+  <div class="grid">
+    <div class="card"><span class="num">I.</span><h3>Automatic, on schedule and on change</h3>
+      <p>Snapshots run by themselves at the interval the firm sets —
+      hourly by default — and whenever the firm file changes. Retention
+      keeps daily and weekly snapshots and prunes the rest. Every backup,
+      failure, verification and restore is written to the audit log, and
+      failures are shown on the dashboard, never silent.</p></div>
+    <div class="card"><span class="num">II.</span><h3>Synced folder, second drive, or network share</h3>
+      <p>Hogg Legal detects Google Drive, OneDrive and Dropbox desktop
+      sync folders on the machine, or the firm can choose any folder: a
+      second drive or a network share. Because archives are encrypted
+      first, a synced folder syncs ciphertext, never plaintext legal
+      data.</p></div>
+    <div class="card"><span class="num">III.</span><h3>Restore drills, verified restore</h3>
+      <p>Any snapshot can be verified end to end, and a restore drill
+      decrypts it to scratch and proves the counts and audit chain
+      without touching live data. A real restore verifies fully before
+      it overwrites anything, and keeps the backup settings so sync
+      never stops. Backup is Admin-only and audit-logged.</p></div>
+  </div>
+</section>
+
 <section>
   <div class="sec-head">
     <p class="eyebrow">Apple &amp; Windows</p>
@@ -320,7 +361,7 @@ footer a:hover{text-decoration:underline}
       <li>Trust ledger: record dummy trust entries and confirm balance checks and audit entries.</li>
       <li>AI assistant: ask it about a matter you are walled off from; confirm refusal, audit log, and human approval before send/file/bill.</li>
       <li>Client portal: confirm a portal login sees only shared documents, shared notes/messages and billing.</li>
-      <li>Backup &amp; restore: back up the firm file, restore it, and verify the audit chain.</li>
+      <li>Backup &amp; sync: set a Google Drive / OneDrive synced folder (or second drive), set the firm passphrase, confirm automatic encrypted snapshots appear there, run a restore drill, then restore and verify the audit chain. Russian GOST encryption: Kuznyechik + Streebog.</li>
     </ul>
     </div>
     <p style="margin-top:44px">Full checklist and feedback guidance:
@@ -349,6 +390,12 @@ footer a:hover{text-decoration:underline}
       AppKit or WinUI shell yet.</li>
     <li>Trust functions are ledger records only and never move money.
       This is practice-management software, not legal advice.</li>
+    <li>Backup encryption uses Russian GOST cryptography (Kuznyechik
+      cipher with Streebog hashing), implemented in Rust and verified
+      against the RFC 7801 / RFC 6986 test vectors. It is not certified
+      GOST compliance. Sync runs through the desktop synced folder;
+      direct Google Drive API connection is a commissioning step, not
+      built in.</li>
     <li>It is nowhere near finished. It improves daily, and beta feedback
       shapes what gets built next.</li>
   </ul>

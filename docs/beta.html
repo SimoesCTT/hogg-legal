@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hogg Legal Beta Testing</title>
-<meta name="description" content="How to beta test Hogg Legal: request access, install on macOS or Windows, test with dummy matters only, work the checklist, report feedback.">
+<meta name="description" content="How to beta test Hogg Legal: request access, install on macOS or Windows, test with dummy matters only, work the checklist including automatic encrypted backup and sync (Russian GOST Kuznyechik + Streebog) to a Google Drive synced folder, report feedback.">
 <link rel="icon" href="assets/hogg-legal-logo-256.png">
 <style>
 :root{--navy:#0b1524;--navy2:#122036;--navy3:#1a2c47;--gold:#c9a227;--goldlt:#e2c46a;--cream:#f4f1ea;--muted:#a9b4c4;--ink:#1c2733;--body:#3d4a59;--paper:#f7f5ef;--line:#e3ddcd;--serif:Georgia,'Iowan Old Style',Palatino,'Palatino Linotype','Times New Roman',serif;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
@@ -229,7 +229,10 @@ section{padding-top:88px}
     <div class="card"><span class="num">V.</span><h3>Portal, backup, audit</h3>
       <ul class="check">
         <li>As a portal login, confirm only shared documents, shared notes/messages and billing are visible and exportable.</li>
-        <li>Back up the firm file, restore it, and run <code>hogg-legal check</code> to verify the audit chain.</li>
+        <li>Backup &amp; sync always: on the Backup page set a destination — a Google Drive, OneDrive or Dropbox synced folder, a second drive, or a network share — and a firm backup passphrase (12+ characters). Confirm an encrypted snapshot appears in the folder and syncs; confirm the archive contains no readable client names.</li>
+        <li>Encryption is Russian GOST cryptography: Kuznyechik cipher (GOST R 34.12-2015) with Streebog hashing (GOST R 34.11-2012). Try Verify now with the passphrase unlocked; try a wrong passphrase at restore and confirm it is refused.</li>
+        <li>Run a restore drill and confirm live data is untouched; then restore a snapshot, confirm backup settings and sync destination survive, and run <code>hogg-legal check</code> to verify the audit chain.</li>
+        <li>Confirm backup is Admin-only: a lawyer login must not see the Backup page, and every backup/verify/drill/restore/failure must appear in the audit log. Restart the program and confirm the dashboard warns that the passphrase must be re-entered.</li>
       </ul></div>
   </div>
 </section>
